@@ -1,0 +1,12 @@
+node_modules/
+.env
+.gemini/
+*.log
+dist/
+build/
+.DS_Store
+files/
+scripts/test-admin-dm.js
+*.csv
+*.sql
+apps-script/

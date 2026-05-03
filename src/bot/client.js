@@ -1,0 +1,133 @@
+const { ChannelType } = require('discord.js');
+const { client }      = require('./discord-client');
+const { handleButton, handleModalSubmit } = require('./interactions');
+const { buildInitialEmbed, stage1OpsRow, stage1SundaySalesRow, opsNoteRow } = require('./messages');
+const { isSundayMode } = require('./sunday-mode');
+const { buildThreadTitle, tagsForStatus } = require('./thread-title');
+const { getThread, saveThread } = require('../services/supabase');
+const { notifyAdmins } = require('./admin-notify');
+
+// FIX: 'ready' renamed to 'clientReady' in discord.js v15 — use the new name to silence the deprecation warning
+client.once('clientReady', () => {
+  console.log(`✅ Discord bot ready as ${client.user.tag}`);
+});
+
+client.on('interactionCreate', async (interaction) => {
+  try {
+    if (interaction.isButton())      return handleButton(interaction);
+    if (interaction.isModalSubmit()) return handleModalSubmit(interaction);
+  } catch (err) {
+    console.error('Interaction error:', err);
+    if (!interaction.replied && !interaction.deferred) {
+      await interaction.reply({ content: '⚠️ An error occurred. Please try again.' });
+    }
+  }
+});
+
+const DISCORD_API_TIMEOUT_MS = 10_000;
+
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Discord API timeout (${ms}ms): ${label}`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+// Serialize concurrent calls for the same submissionId so we never create two
+// Discord threads for one submission. Single-process only; the DB UNIQUE
+// constraint on submission_id is the cross-process backstop.
+const submissionLocks = new Map();
+
+function processSubmission(payload) {
+  const { submissionId } = payload;
+  const prev = submissionLocks.get(submissionId) ?? Promise.resolve();
+  const next = prev.catch(() => {}).then(() => doProcessSubmission(payload));
+  submissionLocks.set(submissionId, next);
+  next.finally(() => {
+    if (submissionLocks.get(submissionId) === next) submissionLocks.delete(submissionId);
+  });
+  return next;
+}
+
+async function doProcessSubmission({ submissionId, date, time, department, name, items, skus, qty, notes }) {
+  const forumChannel = await withTimeout(
+    client.channels.fetch(process.env.DISCORD_FORUM_CHANNEL_ID),
+    DISCORD_API_TIMEOUT_MS,
+    'channels.fetch (forum)',
+  );
+
+  if (forumChannel.type !== ChannelType.GuildForum) {
+    throw new Error('DISCORD_FORUM_CHANNEL_ID must point to a Forum channel.');
+  }
+
+  const embed      = buildInitialEmbed({ submissionId, date, time, department, name, items, skus, qty, notes });
+  // On Sundays, add a Sales-only TRANSFERRED button so Sales can proceed without Ops
+  const sundayComponents = isSundayMode(department) ? [stage1SundaySalesRow(submissionId)] : [];
+  const components       = [stage1OpsRow(submissionId), ...sundayComponents, opsNoteRow(submissionId)];
+  const existing   = await getThread(submissionId);
+
+  let threadId, messageId;
+
+  if (!existing) {
+    const threadName = buildThreadTitle({ status: 'PENDING', name, department, date, submissionId });
+
+    const thread = await withTimeout(
+      forumChannel.threads.create({
+        name:        threadName,
+        message:     { embeds: [embed], components },
+        appliedTags: tagsForStatus('PENDING'),
+      }),
+      DISCORD_API_TIMEOUT_MS,
+      'threads.create',
+    );
+
+    const starterMessage = await withTimeout(
+      thread.fetchStarterMessage(),
+      DISCORD_API_TIMEOUT_MS,
+      'fetchStarterMessage',
+    );
+    threadId  = thread.id;
+    messageId = starterMessage.id;
+
+    await saveThread({ submissionId, threadId, messageId, department, items, submitterName: name, notes });
+
+    console.log(`📝 Created thread "${threadName}" for ${submissionId}`);
+
+  } else {
+    const thread = await withTimeout(
+      client.channels.fetch(existing.thread_id),
+      DISCORD_API_TIMEOUT_MS,
+      'channels.fetch (existing thread)',
+    );
+    const existingSkus = (existing.items || []).map(i => i.sku);
+    const newItems     = items.filter(i => !existingSkus.includes(i.sku));
+    const displayItems = newItems.length ? newItems : items;
+
+    const followUpEmbed = buildInitialEmbed({
+      submissionId, date, time, department, name,
+      items: displayItems,
+      skus:  displayItems.map(i => i.sku),
+      qty:   displayItems.reduce((s, i) => s + (Number(i.qty) || 0), 0),
+      notes: `${notes ? notes + ' | ' : ''}Follow-up submission`,
+    });
+
+    const msg = await withTimeout(
+      thread.send({ embeds: [followUpEmbed], components }),
+      DISCORD_API_TIMEOUT_MS,
+      'thread.send (follow-up)',
+    );
+    threadId  = existing.thread_id;
+    messageId = msg.id;
+
+    console.log(`💬 Posted follow-up to thread ${threadId} for ${submissionId}`);
+  }
+
+  return { threadId, messageId };
+}
+
+function login() {
+  return client.login(process.env.DISCORD_TOKEN);
+}
+
+module.exports = { login, processSubmission };

@@ -1,0 +1,23 @@
+{
+  "name": "inventory-discord-bot",
+  "version": "1.0.0",
+  "description": "Inventory tracking system with Discord bot, Supabase, and Google Sheets",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "import-products": "node scripts/import-products.js",
+    "test-admin-dm": "node scripts/test-admin-dm.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.25.0",
+    "@supabase/supabase-js": "^2.47.10",
+    "express": "^4.21.2",
+    "dotenv": "^16.4.7",
+    "cors": "^2.8.5",
+    "uuid": "^11.0.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}

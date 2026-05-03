@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory System // Test</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@300;400;500;600&display=swap"
+    rel="stylesheet" />
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #13151c;
+      --page-bg: #0e1017;
+      --surface: #1a1d27;
+      --surface-hi: #1f2233;
+      --border: #2a2e42;
+      --border-hi: #363b54;
+      --text: #dde1f0;
+      --muted: #5a6080;
+      --label: #7a84a8;
+      --accent: #5468ff;
+      --accent-hi: #6b7bff;
+      --accent-dim: rgba(84, 104, 255, 0.12);
+      --cyan: #4fc3d4;
+      --danger: #cc4444;
+      --success: #23d18b;
+      --filled-bg: rgba(84, 104, 255, 0.07);
+      --filled-border: rgba(84, 104, 255, 0.35);
+      --radius: 6px;
+      --mono: 'Share Tech Mono', monospace;
+      --sans: 'Inter', sans-serif;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      background: var(--page-bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .page {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2.5rem 1rem 3rem;
+    }
+
+    .page-label {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.18em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 0.55rem;
+      align-self: flex-start;
+      max-width: 860px;
+      width: 100%;
+    }
+
+    h1 {
+      font-size: 1.9rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #fff;
+      align-self: flex-start;
+      max-width: 860px;
+      width: 100%;
+      margin-bottom: 0.3rem;
+    }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--muted);
+      align-self: flex-start;
+      max-width: 860px;
+      width: 100%;
+      margin-bottom: 1.6rem;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 860px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.75rem 1.75rem 2rem;
+    }
+
+    .section-label {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 1rem;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1.4rem;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 1.5rem 0;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .field label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--label);
+    }
+
+    .field label .opt {
+      font-weight: 400;
+      color: var(--muted);
+      text-transform: none;
+      letter-spacing: 0;
+      font-size: 0.68rem;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 0.88rem;
+      padding: 0.6rem 0.8rem;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+      appearance: none;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+      color: var(--muted);
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(84, 104, 255, 0.18);
+    }
+
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%235a6080'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.8rem center;
+      padding-right: 2rem;
+      cursor: pointer;
+    }
+
+    select option {
+      background: #1a1d27;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 88px;
+      font-size: 0.85rem;
+    }
+
+    /* ── Items table ──────────────────────────────────── */
+    /* Columns: [SKU search] [Item Name search] [QTY] [×] */
+    .sku-col-headers {
+      display: grid;
+      grid-template-columns: 1fr 1fr 80px 36px;
+      gap: 0.6rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .col-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--label);
+    }
+
+    .sku-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      overflow: visible;
+    }
+
+    .sku-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 80px 36px;
+      gap: 0.6rem;
+      align-items: start;
+      animation: rowIn 0.18s ease both;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* When a dropdown inside a row is open, lift that entire row above siblings */
+    .sku-row.dropdown-open {
+      z-index: 50;
+    }
+
+    @keyframes rowIn {
+      from {
+        opacity: 0;
+        transform: translateY(-5px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .sku-row input[type="number"] {
+      text-align: center;
+    }
+
+    /* ── Shared autocomplete wrapper ─────────────────── */
+    .ac-wrap {
+      position: relative;
+    }
+
+    /* "filled" state — both fields highlight when a product is matched */
+    .ac-wrap.filled input {
+      background: var(--filled-bg);
+      border-color: var(--filled-border);
+    }
+
+    /* tiny clear ✕ inside filled inputs */
+    .ac-wrap .ac-clear {
+      display: none;
+      position: absolute;
+      right: 0.55rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--border-hi);
+      border: none;
+      color: var(--muted);
+      font-size: 0.65rem;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.1s, color 0.1s;
+      z-index: 2;
+    }
+
+    .ac-wrap.filled .ac-clear {
+      display: flex;
+    }
+
+    .ac-wrap.filled input {
+      padding-right: 1.9rem;
+    }
+
+    .ac-clear:hover {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    /* spinner */
+    .ac-wrap .ac-spinner {
+      display: none;
+      position: absolute;
+      right: 0.6rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 13px;
+      height: 13px;
+      border: 2px solid var(--border-hi);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      pointer-events: none;
+    }
+
+    .ac-wrap.loading .ac-spinner {
+      display: block;
+    }
+
+    .ac-wrap.loading .ac-clear {
+      display: none;
+    }
+
+    @keyframes spin {
+      to {
+        transform: translateY(-50%) rotate(360deg);
+      }
+    }
+
+    /* dropdown */
+    .ac-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      min-width: 280px;
+      max-width: 420px;
+      background: var(--surface-hi);
+      border: 1px solid var(--border-hi);
+      border-radius: var(--radius);
+      box-shadow: 0 10px 36px rgba(0, 0, 0, 0.55);
+      max-height: 240px;
+      overflow-y: auto;
+      z-index: 500;
+    }
+
+    /* keep dropdown inside card on right-side fields */
+    .ac-wrap.align-right .ac-dropdown {
+      left: auto;
+      right: 0;
+    }
+
+    .ac-dropdown.open {
+      display: block;
+    }
+
+    .ac-item {
+      padding: 0.5rem 0.8rem;
+      cursor: pointer;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 0.5rem;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+
+    .ac-item:last-child {
+      border-bottom: none;
+    }
+
+    .ac-item:hover,
+    .ac-item.active {
+      background: var(--accent-dim);
+    }
+
+    .ac-sku {
+      font-family: var(--mono);
+      font-size: 0.73rem;
+      color: var(--accent-hi);
+      white-space: nowrap;
+    }
+
+    .ac-name {
+      font-size: 0.82rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* highlight matched portion */
+    .ac-item mark {
+      background: transparent;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .ac-empty {
+      padding: 0.65rem 0.8rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* remove button */
+    .btn-remove {
+      width: 36px;
+      height: 36px;
+      align-self: center;
+      background: rgba(204, 68, 68, 0.1);
+      border: 1px solid rgba(204, 68, 68, 0.25);
+      border-radius: var(--radius);
+      color: var(--danger);
+      font-size: 0.88rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.15s, border-color 0.15s;
+      flex-shrink: 0;
+    }
+
+    .btn-remove:hover {
+      background: rgba(204, 68, 68, 0.22);
+      border-color: rgba(204, 68, 68, 0.5);
+    }
+
+    .btn-add {
+      width: 100%;
+      margin-top: 0.6rem;
+      padding: 0.65rem;
+      background: transparent;
+      border: 1px dashed var(--border-hi);
+      border-radius: var(--radius);
+      color: var(--label);
+      font-family: var(--sans);
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+
+    .btn-add:hover {
+      border-color: var(--accent);
+      color: var(--accent-hi);
+      background: var(--accent-dim);
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 0.8rem;
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      font-family: var(--sans);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 1.5rem;
+      transition: background 0.15s, transform 0.12s, box-shadow 0.15s;
+      box-shadow: 0 4px 18px rgba(84, 104, 255, 0.3);
+    }
+
+    .btn-submit:hover {
+      background: var(--accent-hi);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 24px rgba(84, 104, 255, 0.42);
+    }
+
+    .btn-submit:active {
+      transform: translateY(0);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-submit .spinner {
+      display: none;
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin2 0.65s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin2 {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .btn-submit.loading .btn-text {
+      display: none;
+    }
+
+    .btn-submit.loading .spinner {
+      display: block;
+    }
+
+    .footer-label {
+      margin-top: 1.4rem;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 1.8rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      background: var(--surface-hi);
+      border: 1px solid var(--border-hi);
+      border-radius: 8px;
+      padding: 0.75rem 1.2rem;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s;
+      opacity: 0;
+      z-index: 999;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .toast.success {
+      border-color: var(--success);
+    }
+
+    .toast.error {
+      border-color: var(--danger);
+    }
+
+    .ac-dropdown::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .ac-dropdown::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .ac-dropdown::-webkit-scrollbar-thumb {
+      background: var(--border-hi);
+      border-radius: 4px;
+    }
+
+
+    /* QTY validation error state */
+    .qty-input.qty-error {
+      border-color: var(--danger) !important;
+      box-shadow: 0 0 0 3px rgba(204, 68, 68, 0.18) !important;
+    }
+
+    .qty-input.qty-error::placeholder {
+      color: var(--danger);
+    }
+
+    @media (max-width: 640px) {
+      .row-2 {
+        grid-template-columns: 1fr;
+      }
+
+      .card {
+        padding: 1.25rem;
+      }
+
+      .sku-col-headers,
+      .sku-row {
+        grid-template-columns: 1fr 1fr 64px 32px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <p class="page-label">Inventory System // Test</p>
+    <h1>New Submission</h1>
+    <p class="subtitle">Fill in the details below. A Discord thread will be created automatically.</p>
+
+    <div class="card">
+      <form id="submitForm" novalidate>
+
+        <p class="section-label">Submitter Info</p>
+        <div class="row-2">
+          <div class="field">
+            <label for="department">Department</label>
+            <select id="department" name="department" required>
+              <option value="" disabled selected>Select Department</option>
+              <option>Sales</option>
+              <option>Tech</option>
+              <option>Operations</option>
+              <option>TechTime</option>
+              <option>TrendeNex</option>
+              <option>Creatives</option>
+              <option>Marketing</option>
+              <option>Management</option>
+            </select>
+
+          </div>
+          <div class="field">
+            <label for="name">Name</label>
+            <select id="name" name="name" required disabled>
+              <option value="" disabled selected>Select Department first</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <p class="section-label">Items</p>
+        <div class="sku-col-headers">
+          <span class="col-label">SKU</span>
+          <span class="col-label">Item Name</span>
+          <span class="col-label">QTY</span>
+          <span></span>
+        </div>
+        <div class="sku-rows" id="skuRows"></div>
+        <button type="button" class="btn-add" id="addSkuBtn">+ Add Another Item</button>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <label for="notes">Note <span class="opt">(optional)</span></label>
+          <textarea id="notes" name="notes" placeholder="Any additional notes for this submission..."></textarea>
+        </div>
+
+        <button type="submit" class="btn-submit" id="submitBtn">
+          <span class="btn-text">Submit to Discord</span>
+          <span class="spinner"></span>
+        </button>
+      </form>
+    </div>
+    <p class="footer-label">connected to localhost:3000</p>
+  </div>
+
+  <div class="toast" id="toast">
+    <span id="toastIcon"></span><span id="toastMsg"></span>
+  </div>
+
+  <script>
+    // ─── Utilities ────────────────────────────────────────────────────────────────
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    // Wrap matched portion with <mark>
+    function highlight(str, query) {
+      if (!query) return esc(str);
+      const idx = str.toLowerCase().indexOf(query.toLowerCase());
+      if (idx === -1) return esc(str);
+      return esc(str.slice(0, idx)) + '<mark>' + esc(str.slice(idx, idx + query.length)) + '</mark>' + esc(str.slice(idx + query.length));
+    }
+
+    // ─── Product catalog (loaded once, filtered client-side) ──────────────────────
+    const RESULT_LIMIT = 20;
+    let allProducts = [];
+    const productsLoaded = fetch('/api/products')
+      .then(r => { if (!r.ok) throw new Error('Failed to load products'); return r.json(); })
+      .then(data => { allProducts = data; })
+      .catch(err => { console.error(err); allProducts = []; });
+
+    // ─── Employees catalog ────────────────────────────────────────────────────────
+    let allEmployees = [];
+    const employeesLoaded = fetch('/api/employees')
+      .then(r => { if (!r.ok) throw new Error('Failed to load employees'); return r.json(); })
+      .then(data => { allEmployees = data; })
+      .catch(err => { console.error(err); allEmployees = []; });
+
+    const deptSelect = document.getElementById('department');
+    const nameSelect = document.getElementById('name');
+
+    deptSelect.addEventListener('change', async () => {
+      await employeesLoaded;
+      const dept = deptSelect.value;
+      nameSelect.innerHTML = '<option value="" disabled selected>Select Name</option>';
+      const filtered = allEmployees.filter(emp => emp.department === dept);
+      filtered.forEach(emp => {
+        const opt = document.createElement('option');
+        opt.value = emp.name;
+        opt.textContent = emp.name;
+        nameSelect.appendChild(opt);
+      });
+      nameSelect.disabled = filtered.length === 0;
+      if (filtered.length === 0 && dept) {
+        nameSelect.innerHTML = '<option value="" disabled selected>No names found</option>';
+      }
+    });
+
+    // Filters the in-memory catalog. Sub-millisecond for hundreds of rows.
+    // Results are sorted: exact match → prefix match → substring match.
+    function filterProducts(q) {
+      const query = q.toLowerCase().trim();
+      if (!query) return allProducts.slice(0, RESULT_LIMIT);
+
+      const out = [];
+      for (const p of allProducts) {
+        const sku = p.sku.toLowerCase();
+        const name = (p.item_name || '').toLowerCase();
+        let score;
+        if (sku === query || name === query) score = 0;
+        else if (sku.startsWith(query) || name.startsWith(query)) score = 1;
+        else if (sku.includes(query) || name.includes(query)) score = 2;
+        else continue;
+        out.push({ p, score });
+      }
+      out.sort((a, b) => a.score - b.score);
+      return out.slice(0, RESULT_LIMIT).map(s => s.p);
+    }
+
+    // ─── Row factory ──────────────────────────────────────────────────────────────
+    const skuRows = document.getElementById('skuRows');
+
+    function createRow() {
+      const row = document.createElement('div');
+      row.className = 'sku-row';
+      row.innerHTML = `
+    <div class="ac-wrap" id="">
+      <input type="text" class="sku-input"  placeholder="Search SKU…"       autocomplete="off" />
+      <button type="button" class="ac-clear" tabindex="-1">✕</button>
+      <div class="ac-spinner"></div>
+      <div class="ac-dropdown"></div>
+    </div>
+    <div class="ac-wrap align-right">
+      <input type="text" class="name-input" placeholder="Search item name…" autocomplete="off" />
+      <button type="button" class="ac-clear" tabindex="-1">✕</button>
+      <div class="ac-spinner"></div>
+      <div class="ac-dropdown"></div>
+    </div>
+    <input type="number" class="qty-input" placeholder="QTY *" min="1" step="1" value="" />
+    <button type="button" class="btn-remove" title="Remove">&#10005;</button>
+  `;
+
+      // State for this row
+      let matched = null;   // { sku, item_name } — set when user picks a result
+
+      const skuWrap = row.querySelector('.ac-wrap:first-child');
+      const nameWrap = row.querySelector('.ac-wrap.align-right');
+      const skuInput = skuWrap.querySelector('input');
+      const nameInput = nameWrap.querySelector('input');
+      const skuDrop = skuWrap.querySelector('.ac-dropdown');
+      const nameDrop = nameWrap.querySelector('.ac-dropdown');
+
+      // ── Fill both fields when a product is chosen ──────────────────────────────
+      function pick(product) {
+        matched = product;
+        skuInput.value = product.sku;
+        nameInput.value = product.item_name;
+        skuWrap.classList.add('filled');
+        nameWrap.classList.add('filled');
+        closeAll();
+        row.querySelector('.qty-input').focus();
+      }
+
+      // ── Clear the row back to empty ────────────────────────────────────────────
+      function clearRow() {
+        matched = null;
+        skuInput.value = '';
+        nameInput.value = '';
+        skuWrap.classList.remove('filled');
+        nameWrap.classList.remove('filled');
+      }
+
+      // Clear buttons
+      skuWrap.querySelector('.ac-clear').addEventListener('mousedown', e => { e.preventDefault(); clearRow(); skuInput.focus(); });
+      nameWrap.querySelector('.ac-clear').addEventListener('mousedown', e => { e.preventDefault(); clearRow(); nameInput.focus(); });
+
+      // ── Generic dropdown renderer ──────────────────────────────────────────────
+      function renderDropdown(drop, items, query, field) {
+        drop.innerHTML = '';
+        if (items.length === 0) {
+          drop.innerHTML = '<div class="ac-empty">No results found</div>';
+          drop.classList.add('open');
+          return;
+        }
+        items.forEach(item => {
+          const div = document.createElement('div');
+          div.className = 'ac-item';
+          div.innerHTML =
+            '<span class="ac-sku">' + highlight(item.sku, field === 'sku' ? query : '') + '</span>' +
+            '<span class="ac-name">' + highlight(item.item_name, field === 'name' ? query : '') + '</span>';
+          div.addEventListener('mousedown', e => { e.preventDefault(); pick(item); });
+          drop.appendChild(div);
+        });
+        drop.classList.add('open');
+        row.classList.add('dropdown-open');
+      }
+
+      // ── Keyboard nav helper ────────────────────────────────────────────────────
+      function navKeys(e, drop, items) {
+        const els = drop.querySelectorAll('.ac-item');
+        if (!drop.classList.contains('open') || els.length === 0) return false;
+        let active = drop.querySelector('.ac-item.active');
+        let idx = active ? [...els].indexOf(active) : -1;
+
+        if (e.key === 'ArrowDown') { e.preventDefault(); idx = Math.min(idx + 1, els.length - 1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(idx - 1, 0); }
+        else if (e.key === 'Enter' && idx >= 0) { e.preventDefault(); pick(items[idx]); return true; }
+        else if (e.key === 'Escape') { closeAll(); return true; }
+        else return false;
+
+        els.forEach(el => el.classList.remove('active'));
+        if (idx >= 0) { els[idx].classList.add('active'); els[idx].scrollIntoView({ block: 'nearest' }); }
+        return true;
+      }
+
+      function closeAll() { skuDrop.classList.remove('open'); nameDrop.classList.remove('open'); row.classList.remove('dropdown-open'); }
+
+      // ── Attach search to one input ─────────────────────────────────────────────
+      function attachSearch(wrap, input, drop, field) {
+        let lastItems = [];
+
+        async function doSearch(q) {
+          // Wait for catalog to load on first interaction; show spinner while waiting.
+          if (allProducts.length === 0) {
+            wrap.classList.add('loading');
+            await productsLoaded;
+            wrap.classList.remove('loading');
+          }
+          lastItems = filterProducts(q);
+          renderDropdown(drop, lastItems, q, field);
+        }
+
+        input.addEventListener('focus', () => {
+          // If already matched, don't reopen
+          if (matched) return;
+          doSearch(input.value.trim());
+        });
+
+        input.addEventListener('input', () => {
+          if (matched) clearRow();   // user is retyping — clear the match
+          doSearch(input.value.trim());
+        });
+
+        input.addEventListener('keydown', e => navKeys(e, drop, lastItems));
+        input.addEventListener('blur', () => setTimeout(() => { drop.classList.remove('open'); if (!skuDrop.classList.contains('open') && !nameDrop.classList.contains('open')) row.classList.remove('dropdown-open'); }, 160));
+      }
+
+      attachSearch(skuWrap, skuInput, skuDrop, 'sku');
+      attachSearch(nameWrap, nameInput, nameDrop, 'name');
+
+      // ── Remove row ─────────────────────────────────────────────────────────────
+      row.querySelector('.btn-remove').addEventListener('click', () => {
+        if (skuRows.children.length > 1) row.remove();
+        else clearRow();
+      });
+
+      // Expose matched state for form submission
+      row.getItem = () => {
+        if (!matched) return null;
+        return { sku: matched.sku, item_name: matched.item_name, qty: parseInt(row.querySelector('.qty-input').value) || 0 };
+      };
+      // Returns true if this row is matched but has qty < 1
+      row.hasMissingQty = () => {
+        if (!matched) return false;
+        const qty = parseInt(row.querySelector('.qty-input').value) || 0;
+        return qty < 1;
+      };
+      // Highlights the qty field red — called on submit validation failure
+      row.flagQtyError = () => {
+        const qtyEl = row.querySelector('.qty-input');
+        qtyEl.classList.add('qty-error');
+        qtyEl.addEventListener('input', () => qtyEl.classList.remove('qty-error'), { once: true });
+      };
+      row.hasTyped = () => skuInput.value.trim() !== '' || nameInput.value.trim() !== '';
+
+      return row;
+    }
+
+    // Start with 4 rows
+    for (let i = 0; i < 4; i++) skuRows.appendChild(createRow());
+
+    document.getElementById('addSkuBtn').addEventListener('click', () => {
+      const r = createRow();
+      skuRows.appendChild(r);
+      r.querySelector('.sku-input').focus();
+    });
+
+    // Close all dropdowns on outside click
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.ac-wrap'))
+        document.querySelectorAll('.ac-dropdown').forEach(d => d.classList.remove('open'));
+    });
+
+    // ─── Toast ────────────────────────────────────────────────────────────────────
+    const toast = document.getElementById('toast');
+    function showToast(msg, type, icon) {
+      document.getElementById('toastIcon').textContent = icon || '';
+      document.getElementById('toastMsg').innerHTML = msg;
+      toast.className = 'toast ' + type + ' show';
+      setTimeout(() => { toast.className = 'toast ' + type; }, 4200);
+    }
+
+    // ─── Submit ───────────────────────────────────────────────────────────────────
+    const form = document.getElementById('submitForm');
+    const submitBtn = document.getElementById('submitBtn');
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+
+      const department = document.getElementById('department').value;
+      const name = document.getElementById('name').value.trim();
+      const notes = document.getElementById('notes').value.trim();
+
+      if (!department) return showToast('Please select a Department', 'error', '⚠️');
+      if (!name) return showToast('Please enter your Name', 'error', '⚠️');
+
+      const rows = [...skuRows.querySelectorAll('.sku-row')];
+      const items = [];
+      let hasUnmatched = false;
+
+      rows.forEach(r => {
+        const item = r.getItem();
+        if (item) { items.push(item); return; }
+        if (r.hasTyped()) hasUnmatched = true;
+      });
+
+      if (hasUnmatched) return showToast('Pick each item from the dropdown — don\'t type manually', 'error', '⚠️');
+      if (items.length === 0) return showToast('Add at least one item', 'error', '⚠️');
+
+      // Validate qty >= 1 for every matched row
+      const missingQtyRows = rows.filter(r => r.hasMissingQty && r.hasMissingQty());
+      if (missingQtyRows.length > 0) {
+        missingQtyRows.forEach(r => r.flagQtyError());
+        missingQtyRows[0].querySelector('.qty-input').focus();
+        return showToast('Please enter a quantity of at least 1 for each item', 'error', '⚠️');
+      }
+
+      submitBtn.classList.add('loading');
+      submitBtn.disabled = true;
+
+      try {
+        const res = await fetch('/api/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ department, name, notes, items }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Server error');
+
+        showToast('Submitted! ID: <strong>' + data.submissionId + '</strong>', 'success', '✅');
+        form.reset();
+        skuRows.innerHTML = '';
+        for (let i = 0; i < 4; i++) skuRows.appendChild(createRow());
+
+      } catch (err) {
+        showToast(err.message, 'error', '❌');
+      } finally {
+        submitBtn.classList.remove('loading');
+        submitBtn.disabled = false;
+      }
+    });
+
+    // ── QTY field: enforce integers only, strip decimals and non-numeric input ───
+    document.addEventListener('input', e => {
+      if (!e.target.classList.contains('qty-input')) return;
+      const raw = e.target.value;
+      // Remove anything that isn't a digit
+      const cleaned = raw.replace(/[^0-9]/g, '');
+      if (raw !== cleaned) e.target.value = cleaned;
+    });
+  </script>
+</body>
+
+</html>
