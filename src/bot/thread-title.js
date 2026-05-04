@@ -117,7 +117,7 @@ async function updateThreadTitle(submissionId, newStatus, attempt = 0) {
 
     const createdAt = record.created_at ? new Date(record.created_at) : new Date();
     const datePart  = createdAt.toLocaleDateString('en-US', {
-      year: 'numeric', month: 'long', day: 'numeric',
+      year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Manila',
     });
 
     const newTitle = buildThreadTitle({

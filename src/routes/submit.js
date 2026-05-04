@@ -34,8 +34,8 @@ router.post('/submit', async (req, res) => {
     const submissionId = await getNextRequestId();
 
     const now      = new Date();
-    const date     = now.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-    const time     = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const date     = now.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
+    const time     = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
     const skus     = validItems.map(i => String(i.sku).trim());
     const totalQty = validItems.reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
 

@@ -4,8 +4,8 @@ const { getThread } = require('../../services/supabase');
 function formatDateTime() {
   const now = new Date();
   return {
-    date: now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-    time: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+    date: now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' }),
+    time: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Manila' }),
   };
 }
 
