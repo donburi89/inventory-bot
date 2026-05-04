@@ -576,6 +576,158 @@
         grid-template-columns: 1fr 1fr 64px 32px;
       }
     }
+
+    /* ── Modal ─────────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(14, 16, 23, 0.85);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      padding: 1rem;
+    }
+
+    .modal-overlay.show {
+      display: flex;
+      opacity: 1;
+    }
+
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 760px;
+      padding: 2.2rem;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+      transform: translateY(20px);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .modal-overlay.show .modal-card {
+      transform: translateY(0);
+    }
+
+    .confirm-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.5rem 0;
+      font-size: 0.88rem;
+    }
+
+    .confirm-table th {
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      color: var(--label);
+      border-bottom: 1px solid var(--border);
+      padding: 0.6rem 1.25rem;
+    }
+
+    .confirm-table td {
+      padding: 0.85rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .confirm-table th:first-child,
+    .confirm-table td:first-child {
+      padding-left: 0.5rem;
+      width: 160px;
+    }
+
+    .confirm-table th:last-child,
+    .confirm-table td:last-child {
+      padding-right: 0.5rem;
+      width: 80px;
+    }
+
+    .confirm-table .confirm-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 420px;
+    }
+
+    .confirm-table .confirm-sku {
+      font-family: var(--mono);
+      color: var(--cyan);
+      font-size: 0.8rem;
+    }
+
+    .confirm-table .confirm-qty {
+      text-align: center;
+      font-weight: 600;
+    }
+
+    .confirm-table th:last-child,
+    .confirm-table td:last-child {
+      text-align: center;
+    }
+
+    .confirm-table tfoot td {
+      border-bottom: none;
+      padding-top: 1.2rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .modal-notes {
+      margin-top: 0.5rem;
+      padding: 0.8rem;
+      background: var(--bg);
+      border-radius: var(--radius);
+      font-size: 0.82rem;
+      color: var(--muted);
+      border: 1px dashed var(--border);
+      max-height: 100px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 1rem;
+      margin-top: 1.5rem;
+      align-items: center;
+    }
+
+    .modal-actions .btn-submit {
+      margin-top: 0;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 0.8rem;
+      background: transparent;
+      border: 1px solid var(--border-hi);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.12s;
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-hi);
+      border-color: var(--label);
+    }
+
+    .btn-secondary:active {
+      transform: translateY(0);
+    }
   </style>
 </head>
 
@@ -643,6 +795,35 @@
 
   <div class="toast" id="toast">
     <span id="toastIcon"></span><span id="toastMsg"></span>
+  </div>
+
+  <div id="confirmModal" class="modal-overlay">
+    <div class="modal-card">
+      <p class="section-label">Confirm Submission</p>
+      <div class="modal-body">
+        <table class="confirm-table">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Item Name</th>
+              <th>QTY</th>
+            </tr>
+          </thead>
+          <tbody id="confirmTableBody"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2">Total Requested Items</td>
+              <td id="confirmTotalQty" class="confirm-qty">0</td>
+            </tr>
+          </tfoot>
+        </table>
+        <div id="confirmNotes" class="modal-notes"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="cancelBtn">Cancel</button>
+        <button type="button" class="btn-submit" id="confirmBtn">Confirm & Submit</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -900,6 +1081,79 @@
     // ─── Submit ───────────────────────────────────────────────────────────────────
     const form = document.getElementById('submitForm');
     const submitBtn = document.getElementById('submitBtn');
+    const confirmModal = document.getElementById('confirmModal');
+    const confirmBtn = document.getElementById('confirmBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const confirmTableBody = document.getElementById('confirmTableBody');
+    const confirmTotalQty = document.getElementById('confirmTotalQty');
+    const confirmNotes = document.getElementById('confirmNotes');
+
+    let pendingSubmission = null;
+
+    function openModal(data) {
+      pendingSubmission = data;
+      confirmTableBody.innerHTML = '';
+      let total = 0;
+
+      data.items.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="confirm-sku">${esc(item.sku)}</td>
+          <td class="confirm-name">${esc(item.item_name)}</td>
+          <td class="confirm-qty">${item.qty}</td>
+        `;
+        confirmTableBody.appendChild(tr);
+        total += item.qty;
+      });
+
+      confirmTotalQty.textContent = total;
+
+      if (data.notes) {
+        confirmNotes.textContent = 'Note: ' + data.notes;
+        confirmNotes.style.display = 'block';
+      } else {
+        confirmNotes.style.display = 'none';
+      }
+
+      confirmModal.classList.add('show');
+    }
+
+    function closeModal() {
+      confirmModal.classList.remove('show');
+      pendingSubmission = null;
+    }
+
+    cancelBtn.addEventListener('click', closeModal);
+
+    confirmBtn.addEventListener('click', async () => {
+      if (!pendingSubmission) return;
+      const data = pendingSubmission;
+      closeModal();
+
+      submitBtn.classList.add('loading');
+      submitBtn.disabled = true;
+
+      try {
+        const res = await fetch('/api/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error || 'Server error');
+
+        showToast('Submitted! ID: <strong>' + result.submissionId + '</strong>', 'success', '✅');
+        form.reset();
+        skuRows.innerHTML = '';
+        for (let i = 0; i < 4; i++) skuRows.appendChild(createRow());
+
+      } catch (err) {
+        showToast(err.message, 'error', '❌');
+      } finally {
+        submitBtn.classList.remove('loading');
+        submitBtn.disabled = false;
+      }
+    });
 
     form.addEventListener('submit', async e => {
       e.preventDefault();
@@ -932,29 +1186,8 @@
         return showToast('Please enter a quantity of at least 1 for each item', 'error', '⚠️');
       }
 
-      submitBtn.classList.add('loading');
-      submitBtn.disabled = true;
-
-      try {
-        const res = await fetch('/api/submit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ department, name, notes, items }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Server error');
-
-        showToast('Submitted! ID: <strong>' + data.submissionId + '</strong>', 'success', '✅');
-        form.reset();
-        skuRows.innerHTML = '';
-        for (let i = 0; i < 4; i++) skuRows.appendChild(createRow());
-
-      } catch (err) {
-        showToast(err.message, 'error', '❌');
-      } finally {
-        submitBtn.classList.remove('loading');
-        submitBtn.disabled = false;
-      }
+      // Show confirmation modal instead of submitting directly
+      openModal({ department, name, notes, items });
     });
 
     // ── QTY field: enforce integers only, strip decimals and non-numeric input ───
