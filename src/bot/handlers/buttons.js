@@ -50,8 +50,8 @@ async function handleOpsNote(interaction, id) {
   if (!hasOpsRole(interaction)) {
     return interaction.reply({ content: '🚫 Only Ops/Management can add operations notes.', flags: MessageFlags.Ephemeral });
   }
-  const record = await getThread(id);
-  return interaction.showModal(opsNoteModal(id, record?.ops_note ?? ''));
+  // Show modal immediately with empty prefill to avoid DB query timeout
+  return interaction.showModal(opsNoteModal(id, ''));
 }
 
 async function handleStage1Ops(interaction, action, submissionId, embed) {
@@ -112,6 +112,12 @@ async function handleStage2Ops(interaction, action, submissionId) {
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
+  const record = await getThread(submissionId);
+  if (record?.status?.startsWith('CONFIRMED') || record?.status === 'CANCELLED') {
+    try { await interaction.message.edit({ components: [] }); } catch (e) {}
+    return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
+  }
+
   const guildMember = await interaction.guild.members.fetch(interaction.member.user.id);
   const userName = guildMember.displayName;
   const { date, time } = formatDateTime();
@@ -156,7 +162,16 @@ async function handleSplitInitiate(interaction, stage, submissionId) {
     return interaction.reply({ content: '🚫 Only Sales can use this button.', flags: MessageFlags.Ephemeral });
   }
 
-  const record = await getThread(submissionId);
+  let record;
+  try {
+    record = await Promise.race([
+      getThread(submissionId),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000)),
+    ]);
+  } catch (e) {
+    return interaction.reply({ content: '⚠️ Database is slow right now. Please try again in a moment.', flags: MessageFlags.Ephemeral });
+  }
+
   if (!record || !record.items || record.items.length === 0) {
     return interaction.reply({ content: '⚠️ No items found to split.', flags: MessageFlags.Ephemeral });
   }
@@ -177,7 +192,16 @@ async function handleContinueSplit(interaction, customId) {
   const sourcePrefix = parts[3];
   const realSubmissionId = parts.slice(4).join('_');
 
-  const record = await getThread(realSubmissionId);
+  let record;
+  try {
+    record = await Promise.race([
+      getThread(realSubmissionId),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000)),
+    ]);
+  } catch (e) {
+    return interaction.reply({ content: '⚠️ Database is slow right now. Please try again in a moment.', flags: MessageFlags.Ephemeral });
+  }
+
   if (!record || !record.items) {
     return interaction.reply({ content: '⚠️ Submission not found.', flags: MessageFlags.Ephemeral });
   }
@@ -255,6 +279,12 @@ async function handleConfirm(interaction, action, submissionId) {
   }
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  const record = await getThread(submissionId);
+  if (record?.status?.startsWith('CONFIRMED') || record?.status === 'CANCELLED') {
+    try { await interaction.message.edit({ components: [] }); } catch (e) {}
+    return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
+  }
 
   const guildMember = await interaction.guild.members.fetch(interaction.member.user.id);
   const userName = guildMember.displayName;
@@ -355,55 +385,43 @@ async function handleButton(interaction) {
     return handleOpsNote(interaction, customId.replace('opsnote_add_', ''));
   }
 
-  // 2. Finalized Guard Clause
-  if (['s2ops', 'confirm'].includes(stage)) {
-    const record = await getThread(submissionId);
-    if (record) {
-      const isFinalized = record.status?.startsWith('CONFIRMED') || record.status === 'CANCELLED';
-      if (isFinalized) {
-        try { await message.edit({ components: [] }); } catch (e) { }
-        return interaction.reply({ content: '🚫 This request has already been finalized and cannot be modified.', flags: MessageFlags.Ephemeral });
-      }
-    }
-  }
-
   // 3. Routing
   if (stage === 's1' && ['transferred', 'tech', 'techtime', 'cancelled'].includes(action)) {
     return handleStage1Ops(interaction, action, submissionId, embed);
   }
-  
+
   if (stage === 's2ops' && ['sold', 'returned', 'repaired'].includes(action)) {
     return handleStage2Ops(interaction, action, submissionId);
   }
-  
+
   if (['s2', 's2ops', 's2sun'].includes(stage) && action === 'split') {
     return handleSplitInitiate(interaction, stage, submissionId);
   }
-  
+
   if (stage === 'continue' && action === 'split') {
     return handleContinueSplit(interaction, customId);
   }
-  
+
   if (['s2', 's2sun'].includes(stage) && action === 'splitproof') {
     return handleSplitProof(interaction, stage, submissionId);
   }
-  
+
   if (stage === 's2' && ['sold', 'returned'].includes(action)) {
     return handleStage2SalesProof(interaction, action, submissionId);
   }
-  
+
   if (stage === 's2' && action === 'changestatus') {
     return handleStage2OpsRevert(interaction, submissionId);
   }
-  
+
   if (stage === 'confirm') {
     return handleConfirm(interaction, action, submissionId);
   }
-  
+
   if (stage === 's1sun' && action === 'transferred') {
     return handleStage1Sunday(interaction, submissionId, embed);
   }
-  
+
   if (stage === 's2sun' && ['sold', 'returned'].includes(action)) {
     return handleStage2SundaySalesProof(interaction, action, submissionId);
   }
