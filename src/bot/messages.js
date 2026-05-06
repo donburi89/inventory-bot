@@ -119,7 +119,6 @@ function stage2OpsRow(submissionId) {
     new ButtonBuilder().setCustomId(`s2ops_sold_${submissionId}`).setLabel('SOLD').setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`s2ops_returned_${submissionId}`).setLabel('RETURNED').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId(`s2ops_repaired_${submissionId}`).setLabel('REPAIRED').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`s2ops_split_${submissionId}`).setLabel('Split').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`s2_changestatus_${submissionId}`).setLabel('Change Status').setStyle(ButtonStyle.Danger)
   );
 }
