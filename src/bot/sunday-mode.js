@@ -2,9 +2,9 @@
  * Sunday Mode helper — Asia/Manila timezone.
  *
  * On Sundays, Sales department can:
- *   - Click Stage 1 TRANSFERRED themselves (with photo proof, no Ops confirmation)
- *   - Click Stage 2 SOLD / RETURNED themselves (with photo proof, no Ops confirmation)
- *   - REPAIRED is NOT available to Sales on Sundays
+ *   - Click Stage 1 TRANSFERRED themselves (with photo proof, self-confirmed)
+ *   - Stage 2 (SOLD / RETURNED / Split) uses the regular Sales flow:
+ *     Sales submits proof → Ops confirms the following day
  *
  * Non-Sales requests are unaffected — Ops handles them as normal.
  */

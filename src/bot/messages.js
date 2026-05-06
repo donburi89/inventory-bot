@@ -144,27 +144,6 @@ function stage1SundaySalesRow(submissionId) {
   );
 }
 
-/**
- * Stage 2 button row for Sales on Sundays — SOLD and RETURNED only.
- * No REPAIRED, no Change Status. Auto-finalises on click, no Ops confirmation.
- */
-function stage2SundaySalesRow(submissionId) {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`s2sun_sold_${submissionId}`)
-      .setLabel('SOLD')
-      .setStyle(ButtonStyle.Success),
-    new ButtonBuilder()
-      .setCustomId(`s2sun_returned_${submissionId}`)
-      .setLabel('RETURNED')
-      .setStyle(ButtonStyle.Primary),
-    new ButtonBuilder()
-      .setCustomId(`s2sun_split_${submissionId}`)
-      .setLabel('Split')
-      .setStyle(ButtonStyle.Secondary)
-  );
-}
-
 function opsNoteRow(submissionId) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
@@ -182,6 +161,5 @@ module.exports = {
   stage2OpsRow,
   confirmationRow,
   stage1SundaySalesRow,
-  stage2SundaySalesRow,
   opsNoteRow,
 };

@@ -6,7 +6,6 @@ const {
   confirmationRow,
   stage1OpsRow,
   stage1SundaySalesRow,
-  stage2SundaySalesRow,
   opsNoteRow,
 } = require('../messages');
 const { stage2ProofModal, sundayProofModal, splitResolveModal, opsNoteModal } = require('../modals');
@@ -152,9 +151,6 @@ async function handleSplitInitiate(interaction, stage, submissionId) {
   if (stage === 's2ops' && !hasOpsRole(interaction)) {
     return interaction.reply({ content: '🚫 Only Ops/Management can use these buttons.', flags: MessageFlags.Ephemeral });
   }
-  if (stage === 's2sun' && !hasSalesRole(interaction)) {
-    return interaction.reply({ content: '🚫 Only Sales can use this button.', flags: MessageFlags.Ephemeral });
-  }
 
   const record = await getThread(submissionId);
   if (!record || !record.items || record.items.length === 0) {
@@ -190,12 +186,8 @@ async function handleContinueSplit(interaction, customId) {
   return interaction.showModal(splitResolveModal(realSubmissionId, batchSkus, batchIndex, batchTotal, sourcePrefix));
 }
 
-async function handleSplitProof(interaction, stage, submissionId) {
-  if (stage === 's2') {
-    return interaction.showModal(stage2ProofModal(submissionId, 'RESOLVED'));
-  } else {
-    return interaction.showModal(sundayProofModal(submissionId, 'RESOLVED'));
-  }
+async function handleSplitProof(interaction, submissionId) {
+  return interaction.showModal(stage2ProofModal(submissionId, 'RESOLVED'));
 }
 
 async function handleStage2SalesProof(interaction, action, submissionId) {
@@ -205,12 +197,6 @@ async function handleStage2SalesProof(interaction, action, submissionId) {
   return interaction.showModal(stage2ProofModal(submissionId, action.toUpperCase()));
 }
 
-async function handleStage2SundaySalesProof(interaction, action, submissionId) {
-  if (!hasSalesRole(interaction)) {
-    return interaction.reply({ content: '🚫 Only Sales can use Stage 2 buttons.', flags: MessageFlags.Ephemeral });
-  }
-  return interaction.showModal(sundayProofModal(submissionId, action.toUpperCase()));
-}
 
 async function handleStage2OpsRevert(interaction, submissionId) {
   if (!hasOpsRole(interaction)) {
@@ -376,7 +362,7 @@ async function handleButton(interaction) {
     return handleStage2Ops(interaction, action, submissionId);
   }
 
-  if (['s2', 's2ops', 's2sun'].includes(stage) && action === 'split') {
+  if (['s2', 's2ops'].includes(stage) && action === 'split') {
     return handleSplitInitiate(interaction, stage, submissionId);
   }
 
@@ -384,8 +370,8 @@ async function handleButton(interaction) {
     return handleContinueSplit(interaction, customId);
   }
 
-  if (['s2', 's2sun'].includes(stage) && action === 'splitproof') {
-    return handleSplitProof(interaction, stage, submissionId);
+  if (stage === 's2' && action === 'splitproof') {
+    return handleSplitProof(interaction, submissionId);
   }
 
   if (stage === 's2' && ['sold', 'returned'].includes(action)) {
@@ -404,9 +390,6 @@ async function handleButton(interaction) {
     return handleStage1Sunday(interaction, submissionId, embed);
   }
 
-  if (stage === 's2sun' && ['sold', 'returned'].includes(action)) {
-    return handleStage2SundaySalesProof(interaction, action, submissionId);
-  }
 
   return interaction.reply({ content: '⚠️ Unknown action.', flags: MessageFlags.Ephemeral });
 }

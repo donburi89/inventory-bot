@@ -3,7 +3,6 @@ const {
   buildStatusEmbed,
   stage2SalesRow,
   confirmationRow,
-  stage2SundaySalesRow,
   opsNoteRow,
 } = require('../messages');
 const {
@@ -127,17 +126,15 @@ async function handleSplitModal(interaction, customId, userName, date, time) {
   const totalRet = finalResolutions.reduce((sum, r) => sum + r.returned, 0);
   const splitSummary = `(${totalSold} Sold / ${totalRet} Returned across ${finalResolutions.length} SKU${finalResolutions.length > 1 ? 's' : ''})`;
 
-  if (sourcePrefix === 's2' || sourcePrefix === 's2sun') {
-    const customIdPrefix = sourcePrefix === 's2' ? 's2' : 's2sun';
-    const proofLabel = sourcePrefix === 's2sun' ? 'Sunday proof' : 'proof';
+  if (sourcePrefix === 's2') {
     const proofBtn = new ButtonBuilder()
-      .setCustomId(`${customIdPrefix}_splitproof_${submissionId}`)
+      .setCustomId(`s2_splitproof_${submissionId}`)
       .setLabel(`Upload Proof to Finish`)
       .setStyle(ButtonStyle.Success);
     const row = new ActionRowBuilder().addComponents(proofBtn);
 
     return interaction.editReply({
-      content: `✅ Split breakdown saved ${splitSummary}. Click below to upload your ${proofLabel} photos${sourcePrefix === 's2' ? ' and finalize' : ''}.`,
+      content: `✅ Split breakdown saved ${splitSummary}. Click below to upload your proof photos and finalize.`,
       components: [row]
     });
   }
@@ -344,41 +341,17 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
       content: codeBlock(
         `🔄 ${userName} (Sales) has marked this as TRANSFERRED with proof — Sunday submission.\n` +
         `Please proceed with SOLD or RETURNED when ready.`
-      ),
-      components: [stage2SundaySalesRow(submissionId)],
+      ) + `\n${salesRoleMention()} — please proceed with the next step when ready.`,
+      components: [stage2SalesRow(submissionId), opsNoteRow(submissionId)],
+      allowedMentions: { parse: ['roles'] },
     });
 
     return interaction.deleteReply();
 
   } else {
-    const statusLine = `✅ **CONFIRMED: ${action}**${splitSummary} — self-confirmed by **${userName}** (Sales/Sunday) — ${date}, ${time}\n[📎 View proof (${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''})](${proofMsg.url})${notes ? `\n> ${notes}` : ''}`;
-    const updatedEmbed = buildStatusEmbed(embed, statusLine);
-
-    try {
-      await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
-      try { await interaction.message?.edit({ components: [] }); } catch (e) { }
-    } catch (err) {
-      console.error('Embed edit failed:', err.message);
-      return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
-    }
-
-    if (action === 'RESOLVED') {
-      const draft = await getResolutionDraft(submissionId);
-      await setPendingResolution(submissionId, draft ? draft.entries : [], userName);
-      await confirmPendingResolution(submissionId, userName);
-    } else {
-      await confirmPendingAction(submissionId, action, userName);
-    }
-
-    updateThreadTitle(submissionId, `CONFIRMED:${action}`).catch(e => console.error('Title update failed:', e));
-
-    await announceInThread(starterMsg, codeBlock(
-      `🎉 ${action} has been self-confirmed by ${userName} (Sales/Sunday).\n` +
-      `This request is now finalised.`
-    ));
-
-    await cleanThreadButtons(starterMsg.channel);
-    return interaction.deleteReply();
+    // Stage 2 Sunday actions (SOLD/RETURNED/RESOLVED) now use the regular Sales flow,
+    // so this branch should not be reached. Return an error as a safeguard.
+    return interaction.editReply({ content: '⚠️ Unexpected Sunday action. Please use the standard buttons.' });
   }
 }
 

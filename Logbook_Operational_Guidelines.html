@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logbook Operational Guidelines | Trendetech</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0b0f1a;
+            --surface: #161b2c;
+            --primary: #38bdf8;
+            --text: #f1f5f9;
+            --text-muted: #94a3b8;
+            --warning: #fbbf24;
+            --important: #a78bfa;
+            --tip: #22c55e;
+            --caution: #ef4444;
+            --accent: #6366f1;
+            --glass: rgba(255, 255, 255, 0.03);
+            --border: rgba(255, 255, 255, 0.1);
+            --success: #10b981;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            padding: 60px 20px;
+            background-image: 
+                radial-gradient(circle at 0% 0%, rgba(56, 189, 248, 0.05) 0%, transparent 50%),
+                radial-gradient(circle at 100% 100%, rgba(99, 102, 241, 0.05) 0%, transparent 50%);
+        }
+
+        .page {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: var(--surface);
+            border-radius: 24px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+
+        header {
+            padding: 40px;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.02), transparent);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .brand {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .brand-logo {
+            font-weight: 800;
+            font-size: 1.5rem;
+            letter-spacing: -0.02em;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .brand-logo::before {
+            content: '';
+            width: 24px;
+            height: 24px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            border-radius: 6px;
+        }
+
+        .brand-tagline {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .version-badge {
+            background: var(--glass);
+            padding: 6px 12px;
+            border-radius: 100px;
+            border: 1px solid var(--border);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            margin-bottom: 1rem;
+            line-height: 1.1;
+            background: linear-gradient(to right, #fff, var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            margin-bottom: 3rem;
+            max-width: 600px;
+        }
+
+        h2 {
+            font-size: 1.75rem;
+            margin: 4rem 0 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #fff;
+            border-left: 4px solid var(--primary);
+            padding-left: 16px;
+        }
+
+        h3 {
+            font-size: 1.2rem;
+            margin: 2rem 0 1rem;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        p { margin-bottom: 1.5rem; color: var(--text-muted); }
+
+        /* Department Access Matrix */
+        .matrix-container {
+            width: 100%;
+            overflow-x: auto;
+            margin: 24px 0;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            background: var(--glass);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+
+        th {
+            background: rgba(255,255,255,0.05);
+            padding: 16px;
+            color: #fff;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border);
+        }
+
+        td {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-muted);
+        }
+
+        .dept-tag {
+            background: var(--glass);
+            padding: 4px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            color: #fff;
+            font-weight: 500;
+            font-size: 0.8rem;
+        }
+
+        .btn-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        .btn-status.yes { color: var(--tip); background: rgba(34, 197, 94, 0.1); }
+        .btn-status.no { color: var(--caution); background: rgba(239, 68, 68, 0.1); }
+        .btn-status.partial { color: var(--warning); background: rgba(251, 191, 36, 0.1); }
+
+        /* Flow Diagram */
+        .flow-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 24px;
+            margin: 40px 0;
+        }
+
+        .flow-step {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            padding: 32px 24px;
+            border-radius: 20px;
+            position: relative;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        .flow-step:hover {
+            background: rgba(255, 255, 255, 0.05);
+            transform: translateY(-5px);
+        }
+
+        .step-num {
+            position: absolute;
+            top: -12px;
+            left: 24px;
+            background: var(--primary);
+            color: var(--bg);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.8rem;
+        }
+
+        .step-icon {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            display: block;
+            filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.3));
+        }
+
+        .flow-step h3 {
+            font-size: 1.25rem;
+            margin-bottom: 16px;
+            color: var(--primary);
+            min-height: 3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .flow-step p {
+            font-size: 0.9rem;
+            line-height: 1.5;
+            margin-bottom: 0;
+            color: var(--text-muted);
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        /* Modern Alert Cards */
+        .card {
+            background: var(--glass);
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            border-left: 4px solid transparent;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card-label {
+            font-weight: 700;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .warning { border-left-color: var(--warning); background: rgba(251, 191, 36, 0.05); }
+        .warning .card-label { color: var(--warning); }
+
+        .important { border-left-color: var(--important); background: rgba(167, 139, 250, 0.05); }
+        .important .card-label { color: var(--important); }
+
+        .tip { border-left-color: var(--tip); background: rgba(34, 197, 94, 0.05); }
+        .tip .card-label { color: var(--tip); }
+
+        .caution { border-left-color: var(--caution); background: rgba(239, 68, 68, 0.05); }
+        .caution .card-label { color: var(--caution); }
+
+        .sunday { border-left-color: var(--accent); background: rgba(99, 102, 241, 0.05); border-left-width: 8px; }
+        .sunday .card-label { color: var(--accent); font-size: 1rem; }
+
+        /* Dos and Don'ts */
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin: 32px 0;
+        }
+
+        .list-box {
+            padding: 24px;
+            border-radius: 16px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid var(--border);
+        }
+
+        .list-box.do { border-top: 4px solid var(--tip); }
+        .list-box.dont { border-top: 4px solid var(--caution); }
+
+        .list-box h4 {
+            margin-bottom: 16px;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .list-box ul { list-style: none; padding: 0; }
+        .list-box li {
+            margin-bottom: 12px;
+            font-size: 0.9rem;
+            padding-left: 24px;
+            position: relative;
+        }
+
+        .list-box.do li::before { content: '✓'; position: absolute; left: 0; color: var(--tip); font-weight: 800; }
+        .list-box.dont li::before { content: '✕'; position: absolute; left: 0; color: var(--caution); font-weight: 800; }
+
+        .divider {
+            height: 1px;
+            background: linear-gradient(to right, transparent, var(--border), transparent);
+            margin: 60px 0;
+        }
+
+        footer {
+            padding: 40px;
+            background: rgba(0,0,0,0.2);
+            border-top: 1px solid var(--border);
+            text-align: center;
+        }
+
+        .print-btn {
+            background: var(--primary);
+            color: var(--bg);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .print-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+            box-shadow: 0 10px 20px -5px rgba(56, 189, 248, 0.4);
+        }
+
+        @media (max-width: 768px) {
+            .comparison { grid-template-columns: 1fr; }
+            h1 { font-size: 2.2rem; }
+            .content { padding: 24px; }
+        }
+
+        @media print {
+            body { padding: 0; background: white; }
+            .page { border: none; box-shadow: none; max-width: 100%; border-radius: 0; }
+            .print-btn, .version-badge { display: none; }
+            .card { border: 1px solid #eee !important; background: #fafafa !important; }
+            h1, h2, h3, .brand-logo { color: #000 !important; background: none !important; -webkit-text-fill-color: initial !important; }
+            p, li, td, th { color: #333 !important; }
+            .matrix-container, .flow-step, .list-box { border-color: #ddd !important; background: #fff !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <header>
+            <div class="brand">
+                <div class="brand-logo">TrendeTech</div>
+                <div class="brand-tagline">Operations & Inventory Control</div>
+            </div>
+            <div class="version-badge">Operational Guide V2.1</div>
+        </header>
+
+        <div class="content">
+            <h1>Logbook Operational<br>Guidelines & Protocols</h1>
+            <p class="subtitle">Standard Operating Procedures for inventory requests, departmental permissions, and multi-stage lifecycle management.</p>
+
+            <div class="card tip">
+                <span class="card-label">✨ Core Principle</span>
+                <p>Every request begins digitally via the HTML Form. Physical movement follows the digital record. <strong>For Sales: No photo proof, no movement.</strong></p>
+            </div>
+
+            <h2>📊 Departmental Access Matrix</h2>
+            <p>Permissions are strictly enforced based on department. Ensure you are using the correct buttons to avoid ticket stagnation.</p>
+            
+            <div class="matrix-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Department</th>
+                            <th>Allowed Actions</th>
+                            <th>Final Approval</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <span class="dept-tag">Sales Department</span>
+                            </td>
+                            <td>
+                                <div>Sold, Returned</div>
+                                <div style="font-size: 0.7rem; margin-top: 4px; color: var(--accent);">* Transferred (Sundays Only)</div>
+                                <div style="font-size: 0.7rem; margin-top: 4px; color: var(--caution);">* Photo Proof Mandatory for all actions</div>
+                            </td>
+                            <td>
+                                <span class="btn-status yes">Operations Required</span>
+                                <div style="font-size: 0.7rem; margin-top: 4px; color: var(--accent);">* Transferred self-confirms on Sundays (Stage 1 only)</div>
+                                <div style="font-size: 0.7rem; margin-top: 4px; color: var(--text-muted);">* Sold/Returned/Split always require Ops confirmation</div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <span class="dept-tag">Operations</span>
+                            </td>
+                            <td>Handles all Assignment & Resolution buttons, Overrides, & Finalization</td>
+                            <td><span class="btn-status yes" style="background: var(--success); color: #fff;">Self-Confirms</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="divider"></div>
+
+            <h2>🔄 Visual Step-by-Step Flow</h2>
+            <p>Follow this lifecycle for every item requested through the system.</p>
+
+            <div class="flow-grid">
+                <div class="flow-step">
+                    <div class="step-num">1</div>
+                    <span class="step-icon">🌐</span>
+                    <h3>HTML Form Request</h3>
+                    <p>All requests must first be submitted through the HTML form to generate a #logbook-forum thread.</p>
+                </div>
+                <div class="flow-step">
+                    <div class="step-num">2</div>
+                    <span class="step-icon">🖱️</span>
+                    <h3>Assignment Stage</h3>
+                    <p>Assign status (e.g., Transferred / TechTime). <strong>Sales:</strong> Must attach photo proof for Transferred (Sundays Only).</p>
+                </div>
+                <div class="flow-step">
+                    <div class="step-num">3</div>
+                    <span class="step-icon">⚖️</span>
+                    <h3>Resolution Stage</h3>
+                    <p><strong>Sales:</strong> Click Sold/Returned & upload evidence. <strong>Awaits Ops approval.</strong><br><strong>Other Depts:</strong> Ops handles resolution directly.</p>
+                </div>
+                <div class="flow-step">
+                    <div class="step-num">4</div>
+                    <span class="step-icon">📦</span>
+                    <h3>Final Confirmation</h3>
+                    <p><strong>Operations</strong> must confirm and finalize the ticket — including Sunday submissions (confirmed the following day).</p>
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <h2>☀️ The "Sunday Exception" Protocol</h2>
+            <p>Since the Operations team is unavailable on Sundays, special permissions are granted to the Sales department.</p>
+
+            <div class="card sunday">
+                <span class="card-label">📅 Sunday Operations Only</span>
+                <ul style="margin-top: 12px; list-style: none;">
+                    <li style="color: var(--text); font-weight: 600; margin-bottom: 12px;">
+                        🔹 <strong>Stage 1 — Assignment:</strong> Sales can click TRANSFERRED themselves with photo proof (self-confirmed, no Ops needed).
+                    </li>
+                    <li style="color: var(--text); font-weight: 600; margin-bottom: 12px;">
+                        🔹 <strong>Stage 2 — Resolution:</strong> Sales clicks Sold/Returned/Split and submits photo proof, same as weekdays. <strong>Ops will confirm the following day.</strong>
+                    </li>
+                    <li style="color: var(--text); font-weight: 600; margin-bottom: 12px;">
+                        🔹 <strong>Shelf Access:</strong> Sales is permitted to pull items directly from the shelf (PROHIBITED on weekdays).
+                    </li>
+                    <li style="color: var(--text); font-weight: 600; margin-bottom: 12px;">
+                        🔹 <strong>Return Box:</strong> DO NOT return items to the shelf. Use the designated box next to the Aircon.
+                    </li>
+                    <li style="color: var(--text); font-weight: 600; margin-bottom: 12px;">
+                        🔹 <strong>Re-borrowing:</strong> Every time you make a ticket, you must get from the shelf and not the box. You can only get from the box if it's the last stock.
+                    </li>
+                </ul>
+            </div>
+
+            <div class="divider"></div>
+
+            <h2>🛠️ Technical Department Rules</h2>
+            
+            <h3>Return Completeness</h3>
+            <p>The Technical Department must return the <strong>exact total quantity</strong> of items received, regardless of whether they were successfully fixed.</p>
+            <div class="card important" style="margin-top: 10px; background: rgba(56, 189, 248, 0.05); border-left-color: var(--primary);">
+                <p style="margin-bottom: 0; color: var(--text);"><strong>Example:</strong> If 10 units are sent to Tech and only 6 are fixed, Tech must still return all 10 units (6 fixed + 4 broken) to Operations to close the ticket correctly.</p>
+            </div>
+
+            <div class="card important">
+                <span class="card-label">💬 Forum Communication</span>
+                <p>All departments can message in their threads. For updates on Sales items sent to Tech, Operations will provide a <strong>Tech Forum Link</strong> so Sales can monitor the status directly.</p>
+                <p style="margin-bottom: 0;"><strong>Follow-ups:</strong> Always tag <code>@Operations</code> for immediate attention.</p>
+            </div>
+
+            <div class="divider"></div>
+
+            <h2>✅ Do's and Don'ts</h2>
+            <div class="comparison">
+                <div class="list-box do">
+                    <h4>Allowed Actions</h4>
+                    <ul>
+                        <li>Submit all new requests via the HTML Form first.</li>
+                        <li>Tag Operations for urgent follow-ups in the forum.</li>
+                        <li><strong>Sales:</strong> Provide clear photo proof for every action.</li>
+                        <li><strong>Sales (Sundays):</strong> Return items to the AC box.</li>
+                    </ul>
+                </div>
+                <div class="list-box dont">
+                    <h4>Prohibited Actions</h4>
+                    <ul>
+                        <li>Creating manual threads without using the HTML Form.</li>
+                        <li><strong>Sales:</strong> Returning items directly to the shelf.</li>
+                        <li>Clicking Sold/Returned buttons if you aren't Sales or Ops.</li>
+                        <li>Returning incomplete quantities to Operations (Tech).</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <button class="print-btn" onclick="window.print()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                Export Protocol PDF
+            </button>
+        </footer>
+    </div>
+</body>
+</html>
