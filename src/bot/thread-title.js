@@ -31,24 +31,66 @@ function buildThreadTitle({ status, name, department, date, submissionId }) {
   return title.length <= 100 ? title : title.substring(0, 97) + '...';
 }
 
-// Returns the forum-tag IDs that should be applied for a given status.
-// Returns [] if the relevant env var is missing — caller should treat that as "no tag change".
+// All five tag env vars — order matters: we use this set for filtering.
+const TAG_ENV_KEYS = [
+  'DISCORD_TAG_PENDING_ID',
+  'DISCORD_TAG_SALES_ID',
+  'DISCORD_TAG_TECH_ID',
+  'DISCORD_TAG_TECHTIME_ID',
+  'DISCORD_TAG_DONE_ID',
+];
+
+/**
+ * Returns the single forum-tag ID that should be applied for a given status.
+ * Tags are mutually exclusive — only one is active at a time.
+ *
+ * Mapping:
+ *   PENDING                        → 🔴 Pending
+ *   TRANSFERRED / *_PENDING (Sales)→ 🟡 Sales
+ *   TECH                           → 🟣 Tech
+ *   TECHTIME                       → 🔵 TechTime
+ *   CONFIRMED:* / CANCELLED        → ✅ Done
+ */
+function tagIdForStatus(status) {
+  const s = String(status).toUpperCase();
+
+  if (isClosedStatus(s) || s === 'CANCELLED')           return process.env.DISCORD_TAG_DONE_ID;
+  if (s === 'TECHTIME')                                 return process.env.DISCORD_TAG_TECHTIME_ID;
+  if (s === 'TECH')                                     return process.env.DISCORD_TAG_TECH_ID;
+  if (s === 'TRANSFERRED' || s.endsWith('_PENDING') || s === 'TRANSFERRED_SUNDAY' || s === 'REJECTED_BY_OPS')
+    return process.env.DISCORD_TAG_SALES_ID;
+  // Default (new post, PENDING, or anything unrecognized)
+  return process.env.DISCORD_TAG_PENDING_ID;
+}
+
+// Returns an array with exactly one tag ID, or [] if not configured.
 function tagsForStatus(status) {
-  const tagId = isClosedStatus(status)
-    ? process.env.DISCORD_TAG_DONE_ID
-    : process.env.DISCORD_TAG_IN_PROGRESS_ID;
+  const tagId = tagIdForStatus(status);
   return tagId ? [tagId] : [];
+}
+
+// All configured tag IDs (used to strip old tags before applying the new one).
+function allConfiguredTagIds() {
+  return TAG_ENV_KEYS.map(k => process.env[k]).filter(Boolean);
 }
 
 async function applyTagsForStatus(thread, status, submissionId) {
   const desired = tagsForStatus(status);
-  if (desired.length === 0) return; // tags not configured — skip silently
+  if (desired.length === 0) return; // tag not configured — skip silently
+
+  // Build the new tag list: keep any tags that aren't part of our managed set,
+  // then add the one desired tag. This ensures mutual exclusivity.
+  const managed = new Set(allConfiguredTagIds());
   const current = thread.appliedTags ?? [];
-  const same    = current.length === desired.length && desired.every(t => current.includes(t));
+  const kept    = current.filter(t => !managed.has(t)); // preserve non-managed tags
+  const final   = [...kept, ...desired];
+
+  const same = current.length === final.length && final.every(t => current.includes(t));
   if (same) return;
+
   try {
-    await thread.setAppliedTags(desired);
-    console.log(`🏷️  [${submissionId}] Applied tag${desired.length > 1 ? 's' : ''} for status: ${status}`);
+    await thread.setAppliedTags(final);
+    console.log(`🏷️  [${submissionId}] Applied tag for status: ${status}`);
   } catch (err) {
     console.error(`❌ [${submissionId}] Tag update failed:`, err.message || err);
   }

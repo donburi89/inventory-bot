@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emergency Logbook Manual Operation Guide | Trendetech</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0b0f1a;
+            --surface: #161b2c;
+            --primary: #38bdf8;
+            --text: #f1f5f9;
+            --text-muted: #94a3b8;
+            --warning: #fbbf24;
+            --important: #a78bfa;
+            --tip: #22c55e;
+            --caution: #ef4444;
+            --accent: #6366f1;
+            --glass: rgba(255, 255, 255, 0.03);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            padding: 60px 20px;
+            background-image: 
+                radial-gradient(circle at 0% 0%, rgba(56, 189, 248, 0.05) 0%, transparent 50%),
+                radial-gradient(circle at 100% 100%, rgba(99, 102, 241, 0.05) 0%, transparent 50%);
+        }
+
+        .page {
+            max-width: 900px;
+            margin: 0 auto;
+            background: var(--surface);
+            border-radius: 24px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+
+        header {
+            padding: 40px;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.02), transparent);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .brand {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .brand-logo {
+            font-weight: 800;
+            font-size: 1.5rem;
+            letter-spacing: -0.02em;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .brand-logo::before {
+            content: '';
+            width: 24px;
+            height: 24px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            border-radius: 6px;
+        }
+
+        .brand-tagline {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .export-badge {
+            background: var(--glass);
+            padding: 6px 12px;
+            border-radius: 100px;
+            border: 1px solid var(--border);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 2rem;
+            line-height: 1.1;
+            background: linear-gradient(to right, #fff, var(--text-muted));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        h2 {
+            font-size: 1.5rem;
+            margin: 3rem 0 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #fff;
+        }
+
+        h3 {
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            color: var(--primary);
+        }
+
+        p { margin-bottom: 1.5rem; color: var(--text-muted); }
+
+        /* Modern Alert Cards */
+        .card {
+            background: var(--glass);
+            border-radius: 16px;
+            padding: 24px;
+            margin: 24px 0;
+            border-left: 4px solid transparent;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: inherit;
+            filter: brightness(1.5);
+            opacity: 0.05;
+            z-index: -1;
+        }
+
+        .card-label {
+            font-weight: 700;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .warning { border-left-color: var(--warning); background: rgba(251, 191, 36, 0.05); }
+        .warning .card-label { color: var(--warning); }
+
+        .important { border-left-color: var(--important); background: rgba(167, 139, 250, 0.05); }
+        .important .card-label { color: var(--important); }
+
+        .tip { border-left-color: var(--tip); background: rgba(34, 197, 94, 0.05); }
+        .tip .card-label { color: var(--tip); }
+
+        .caution { border-left-color: var(--caution); background: rgba(239, 68, 68, 0.05); }
+        .caution .card-label { color: var(--caution); }
+
+        /* Discord Style Items */
+        .channel {
+            background: #2b2d31;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            color: #dbdee1;
+            font-size: 0.9em;
+        }
+
+        /* Code Block */
+        .code-container {
+            background: #000;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 20px 0;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+
+        .code-header {
+            font-size: 0.7rem;
+            color: #4b5563;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #1f2937;
+            padding-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        pre code {
+            font-family: 'JetBrains Mono', monospace;
+            color: #e2e8f0;
+            font-size: 0.9rem;
+            display: block;
+            line-height: 1.7;
+        }
+
+        ul, ol { padding-left: 20px; margin-bottom: 1.5rem; }
+        li { margin-bottom: 12px; color: var(--text-muted); }
+        li strong { color: #fff; }
+
+        .divider {
+            height: 1px;
+            background: linear-gradient(to right, transparent, var(--border), transparent);
+            margin: 40px 0;
+        }
+
+        footer {
+            padding: 40px;
+            background: rgba(0,0,0,0.2);
+            border-top: 1px solid var(--border);
+            text-align: center;
+        }
+
+        .print-btn {
+            background: var(--primary);
+            color: var(--bg);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .print-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+            box-shadow: 0 10px 20px -5px rgba(56, 189, 248, 0.4);
+        }
+
+        @media print {
+            body { padding: 0; background: white; }
+            .page { border: none; box-shadow: none; max-width: 100%; border-radius: 0; }
+            .print-btn, .export-badge { display: none; }
+            .card { border: 1px solid #eee; background: #fafafa !important; }
+            h1, h2, h3, .brand-logo { color: #000 !important; background: none !important; -webkit-text-fill-color: initial !important; }
+            p, li { color: #333 !important; }
+            .code-container { background: #f5f5f5; border-color: #ddd; }
+            pre code { color: #000; }
+        }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <header>
+            <div class="brand">
+                <div class="brand-logo">TrendeTech</div>
+                <div class="brand-tagline">Systems Infrastructure</div>
+            </div>
+            <div class="export-badge">Official Manual V1.1</div>
+        </header>
+
+        <div class="content">
+            <h1>🚨 Emergency Logbook<br>Manual Operation Guide</h1>
+
+            <div class="card warning">
+                <span class="card-label">Usage Warning</span>
+                <p>Use this guide <strong>only</strong> when the Inventory Dashboard or Bot is completely down (e.g., you see "Interaction Failed" or the dashboard website will not load).</p>
+            </div>
+
+            <div class="divider"></div>
+
+            <h2>🔴 Phase 1: During the Outage</h2>
+            <p>When automated systems are offline, all inventory tracking moves to Discord manually to maintain operational continuity.</p>
+
+            <h3>1. Create a Manual Post</h3>
+            <p>Navigate to the <span class="channel">#logbook-forum</span> channel and click <strong>New Post</strong>.</p>
+
+            <div class="card important">
+                <span class="card-label">Formatting Protocol</span>
+                <p><strong>Title Format:</strong> <code>[MANUAL] [Name] - [Department] - [Date]</code><br>
+                <em>Example:</em> <code>[MANUAL] Eldon - Sales - May 4</code></p>
+            </div>
+
+            <p><strong>Message Body:</strong> Provide a clean list of items. Do not repeat the department.</p>
+            <div class="code-container">
+                <div class="code-header">
+                    <span>Message Body Template</span>
+                    <span>Text</span>
+                </div>
+                <pre><code>SKU: 123456 | Qty: 2
+SKU: 987654 | Qty: 1
+
+Notes: Found on the bottom shelf.</code></pre>
+            </div>
+
+            <h3>2. Track Your Progress</h3>
+            <p>In the absence of interactive buttons, you must log actions by replying to your own thread:</p>
+            <ul>
+                <li><strong>Transfers:</strong> Reply with <code>--- TRANSFERRED ---</code></li>
+                <li><strong>Sales:</strong> Reply with <code>--- SOLD ---</code></li>
+                <li><strong>Evidence:</strong> Upload proof photos directly into the thread.</li>
+            </ul>
+
+            <div class="card tip">
+                <span class="card-label">Pro Tip</span>
+                <p><strong>Accuracy is Critical:</strong> Without system autocomplete, double-check SKUs before posting. <strong>Atomic Threads:</strong> Create one thread per batch—never bundle multiple requests.</p>
+            </div>
+
+            <div class="divider"></div>
+
+            <h2>🟢 Phase 2: System Recovery</h2>
+            <p>Once the infrastructure is restored, manual logs must be synchronized to the master Logbook.</p>
+
+            <div class="card caution">
+                <span class="card-label">Critical Restriction</span>
+                <p><strong>Never edit the Google Sheet directly.</strong> This bypasses system validation and causes data fragmentation. Use the Supabase synchronization protocol instead.</p>
+            </div>
+
+            <ol>
+                <li><strong>Staff Protocol:</strong> Leave your manual threads open for auditing.</li>
+                <li><strong>Admin Action:</strong> Review manual entries and input data into the <strong>Supabase Table Editor</strong>.</li>
+                <li><strong>Automation:</strong> System webhooks will automatically propagate validated data to Google Sheets.</li>
+            </ol>
+        </div>
+
+        <footer>
+            <button class="print-btn" onclick="window.print()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                Export as PDF
+            </button>
+        </footer>
+    </div>
+</body>
+</html>
