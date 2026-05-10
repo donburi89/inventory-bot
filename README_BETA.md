@@ -1,0 +1,23 @@
+# 🧪 Beta Testing Guide
+
+This branch is for testing new features before they go live.
+
+## 1. Setup your Beta Environment
+You need a separate "playground" so you don't mess up the real bot.
+
+1.  **Discord**: Create a new Bot at the [Developer Portal](https://discord.com/developers/applications).
+2.  **Supabase**: Create a new Project at [Supabase.com](https://supabase.com).
+3.  **Local Settings**: Open the `.env.beta` file in this folder and paste your new keys there.
+
+## 2. How to Test
+When you want to run the bot using your **Test** settings:
+1.  Open your terminal.
+2.  Type: `npm run dev:beta`
+
+This will start the bot using your `.env.beta` settings instead of the live ones.
+
+## 3. Moving changes to Live (Main)
+Once you are happy with your tests:
+1.  Commit your changes to the `beta` branch.
+2.  Go to GitHub and create a **Pull Request** to merge `beta` into `main`.
+3.  Once merged, your live bot will have the new features!
