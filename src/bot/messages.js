@@ -75,7 +75,7 @@ function buildInitialEmbed({ submissionId, date, time, department, name, items, 
       { name: `Items (${itemCount})`, value: skuDisplay || '—',                inline: false },
       { name: 'Total QTY',         value: String(totalQty),                     inline: true  },
       { name: 'Notes',             value: truncateField(notes || '—'),           inline: true  },
-      { name: 'Status',            value: '🟡  PENDING',                         inline: false }
+      { name: 'Status',            value: '🔴  PENDING',                         inline: false }
     )
     .setFooter({ text: `ID: ${submissionId}` })
     .setTimestamp();

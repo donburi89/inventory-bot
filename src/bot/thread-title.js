@@ -26,7 +26,18 @@ function buildThreadTitle({ status, name, department, date, submissionId }) {
   const safeStatus = rawStatus.replace(/:/g, ' ');
   // Closed = any CONFIRMED:* state (SOLD/RETURNED/REPAIRED/RESOLVED) + CANCELLED.
   // Everything else (PENDING, *_PENDING, REJECTED_BY_OPS, mid-Sunday TRANSFERRED) is in progress.
-  const prefix = isClosedStatus(rawStatus) ? '✅ ' : '🟡 ';
+  const s = rawStatus.toUpperCase();
+  let prefix = '🔴 '; // Default for PENDING and other in-progress states
+  if (isClosedStatus(s) || s === 'CANCELLED') {
+    prefix = '✅ ';
+  } else if (s === 'TECH') {
+    prefix = '🟣 ';
+  } else if (s === 'TECHTIME') {
+    prefix = '🔵 ';
+  } else if (s === 'TRANSFERRED' || s.endsWith('_PENDING') || s === 'TRANSFERRED_SUNDAY' || s === 'REJECTED_BY_OPS') {
+    prefix = '🟡 ';
+  }
+
   const title  = `${prefix}[${safeStatus}] ${name} - ${department} - ${date} [${submissionId}]`;
   return title.length <= 100 ? title : title.substring(0, 97) + '...';
 }
