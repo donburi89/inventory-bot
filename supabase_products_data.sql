@@ -130,5 +130,5 @@ INSERT INTO products (sku, item_name) VALUES
 ('LPLBINDE3HWPP', 'Dell Internal Laptop Battery 3HWPP'),
 ('LPLKT14G2XKLW187', 'Laptop Keyboard T14 G2 (XK-LW187)'),
 ('DELLLTDE73209F4FN', 'Dell Latitude 7320 Battery 9F4FN'),
-('DELLLTDE7320DK', 'Dell Latitude 7320 Detachable Keyboard');
+('DELLLTDE7320DK', 'Dell Latitude 7320 Detachable Keyboard')
 ON CONFLICT (sku) DO NOTHING;
