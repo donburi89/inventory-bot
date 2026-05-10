@@ -8,6 +8,12 @@ You need a separate "playground" so you don't mess up the real bot.
 1.  **Discord**: Create a new Bot at the [Developer Portal](https://discord.com/developers/applications).
 2.  **Supabase**: Create a new Project at [Supabase.com](https://supabase.com).
 3.  **Local Settings**: Open the `.env.beta` file in this folder and paste your new keys there.
+4.  **Database Setup**: Run the SQL files in your Supabase SQL Editor in this order:
+    *   `supabase_schema.sql`
+    *   `supabase_counter.sql`
+    *   `supabase_employees.sql`
+    *   `supabase_products.sql`
+    *   `supabase_products_data.sql` (This one adds the actual items)
 
 ## 2. How to Test
 When you want to run the bot using your **Test** settings:
