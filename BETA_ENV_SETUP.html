@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Beta Environment Setup Guide</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --warn: #d29922;
+    --danger: #f85149;
+    --ok: #3fb950;
+    --code-bg: #1f242c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 32px 24px 80px;
+    line-height: 1.55;
+  }
+  h1 { border-bottom: 2px solid var(--border); padding-bottom: 12px; }
+  h2 { margin-top: 40px; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  h3 { margin-top: 24px; color: #e6edf3; }
+  code {
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.9em;
+    color: #f0883e;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    padding: 14px 16px;
+    border-radius: 6px;
+    overflow-x: auto;
+    font-size: 0.88em;
+  }
+  pre code { background: none; padding: 0; color: var(--text); }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin: 14px 0;
+  }
+  .warn { border-left: 4px solid var(--warn); }
+  .danger { border-left: 4px solid var(--danger); }
+  .ok { border-left: 4px solid var(--ok); }
+  .step-num {
+    display: inline-block;
+    background: var(--accent);
+    color: #0d1117;
+    width: 24px; height: 24px;
+    line-height: 24px;
+    border-radius: 50%;
+    text-align: center;
+    font-weight: bold;
+    margin-right: 8px;
+    font-size: 0.85em;
+  }
+  ol li { margin: 8px 0; }
+  ul li { margin: 4px 0; }
+  a { color: var(--accent); }
+  .key { color: var(--ok); font-weight: bold; }
+  .placeholder { color: var(--muted); font-style: italic; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; font-size: 0.92em; }
+  th { background: var(--code-bg); }
+  details { margin: 10px 0; }
+  summary { cursor: pointer; color: var(--accent); padding: 4px 0; }
+  .toc { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px 24px; }
+  .toc ol { margin: 8px 0; }
+</style>
+</head>
+<body>
+
+<h1>Beta Environment Setup Guide</h1>
+<p>Step-by-step instructions for filling in <code>.env.beta</code> after a fresh clone or accidental wipe.</p>
+
+<div class="panel danger">
+  <strong>Why you're here:</strong> <code>.env.beta</code> is now gitignored (PR #4). It will never be auto-restored by git. You must recreate values from source each time you set up a new machine.
+</div>
+
+<div class="toc">
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#discord">Discord (bot token, IDs, roles, tags)</a></li>
+    <li><a href="#supabase">Supabase (URL + service role key)</a></li>
+    <li><a href="#sheets">Google Sheets (Apps Script)</a></li>
+    <li><a href="#webhook">Supabase Webhook → Apps Script</a></li>
+    <li><a href="#verify">Verify setup</a></li>
+  </ol>
+</div>
+
+<h2 id="discord">1. Discord</h2>
+
+<h3>1a. Bot Token — <code class="key">DISCORD_TOKEN</code></h3>
+<ol>
+  <li>Go to <a href="https://discord.com/developers/applications" target="_blank">discord.com/developers/applications</a>.</li>
+  <li>Click your beta bot application (or <strong>New Application</strong> if creating fresh).</li>
+  <li>Left sidebar → <strong>Bot</strong>.</li>
+  <li>Under <strong>Token</strong>, click <strong>Reset Token</strong>. Confirm.</li>
+  <li>Copy the token immediately. <span class="placeholder">Discord shows it once.</span></li>
+  <li>Paste into <code>.env.beta</code>:
+    <pre><code>DISCORD_TOKEN=MTIzNDU2Nzg5MDEyMzQ1Njc4OTA.XXXXX.XXXXXXXXXXXXXXXXXXXXXXXXXXX</code></pre>
+  </li>
+</ol>
+<div class="panel warn">
+  Resetting invalidates the old token. If the prod bot uses the same app, do <strong>not</strong> reset — create a separate Discord application for beta.
+</div>
+
+<h3>1b. Enable Developer Mode in Discord</h3>
+<p>Needed to copy IDs in the next steps.</p>
+<ol>
+  <li>Discord client → <strong>User Settings</strong> (gear icon).</li>
+  <li><strong>Advanced</strong> → toggle <strong>Developer Mode</strong> on.</li>
+</ol>
+
+<h3>1c. Server ID — <code class="key">DISCORD_GUILD_ID</code></h3>
+<ol>
+  <li>Right-click your beta/test server icon in Discord sidebar.</li>
+  <li><strong>Copy Server ID</strong>.</li>
+</ol>
+
+<h3>1d. Forum Channel ID — <code class="key">DISCORD_FOR_UM_CHANNEL_ID</code></h3>
+<ol>
+  <li>Create a <strong>Forum</strong> channel in the server if none exists.</li>
+  <li>Right-click the forum channel → <strong>Copy Channel ID</strong>.</li>
+</ol>
+
+<h3>1e. Your Admin User ID — <code class="key">DISCORD_ADMIN_USER_IDS</code></h3>
+<ol>
+  <li>Right-click your own username in any message → <strong>Copy User ID</strong>.</li>
+  <li>Multiple admins? Comma-separate: <code>1111,2222,3333</code>.</li>
+</ol>
+
+<h3>1f. Role IDs</h3>
+<p>Create matching roles in the beta server, then copy each ID.</p>
+<table>
+  <tr><th>Env var</th><th>Role to create</th></tr>
+  <tr><td><code>DISCORD_OPS_ROLE_ID</code></td><td>Ops</td></tr>
+  <tr><td><code>DISCORD_MANAGEMENT_ROLE_ID</code></td><td>Management</td></tr>
+  <tr><td><code>DISCORD_SALES_ROLE_ID</code></td><td>Sales</td></tr>
+</table>
+<ol>
+  <li>Server Settings → <strong>Roles</strong> → <strong>Create Role</strong> for each.</li>
+  <li>Right-click each role in the list → <strong>Copy Role ID</strong>.</li>
+</ol>
+
+<h3>1g. Forum Tag IDs</h3>
+<p>Inside the forum channel created in 1d:</p>
+<ol>
+  <li>Edit channel → <strong>Tags</strong> → create these 5 tags:
+    <ul>
+      <li>Pending</li><li>Sales</li><li>Tech</li><li>TechTime</li><li>Done</li>
+    </ul>
+  </li>
+  <li>To get tag IDs, easiest path: in the running bot logs, or via Discord API. If the bot has a helper command, use it. Otherwise:
+    <details>
+      <summary>Manual method via browser DevTools</summary>
+      <ol>
+        <li>Open Discord in browser, F12 → Network tab.</li>
+        <li>Click the forum channel — find request to <code>/channels/{id}</code>.</li>
+        <li>Response JSON contains <code>available_tags</code> array with each tag's <code>id</code>.</li>
+      </ol>
+    </details>
+  </li>
+</ol>
+<pre><code>DISCORD_TAG_PENDING_ID=...
+DISCORD_TAG_SALES_ID=...
+DISCORD_TAG_TECH_ID=...
+DISCORD_TAG_TECHTIME_ID=...
+DISCORD_TAG_DONE_ID=...</code></pre>
+
+<h2 id="supabase">2. Supabase</h2>
+
+<h3>2a. Project URL — <code class="key">SUPABASE_URL</code></h3>
+<ol>
+  <li><a href="https://supabase.com/dashboard" target="_blank">supabase.com/dashboard</a> → select your <strong>beta</strong> project.</li>
+  <li>Left sidebar → <strong>Project Settings</strong> (gear) → <strong>API</strong>.</li>
+  <li>Copy <strong>Project URL</strong>. Format: <code>https://abcxyz.supabase.co</code></li>
+</ol>
+
+<h3>2b. Service Role Key — <code class="key">SUPABASE_SERVICE_ROLE_KEY</code></h3>
+<ol>
+  <li>Same page → <strong>Project API Keys</strong>.</li>
+  <li>Copy <code>service_role</code> key (the <em>secret</em> one, NOT <code>anon</code>).</li>
+</ol>
+<div class="panel danger">
+  Service role key bypasses RLS. Never commit it. Never paste it in Discord/Slack. Never put it in frontend code.
+</div>
+
+<h2 id="sheets">3. Google Sheets (Apps Script)</h2>
+<p>This is what logs every submission into a spreadsheet. Two env vars: <code>APPS_SCRIPT_URL</code> and <code>APPS_SCRIPT_SECRET</code>.</p>
+
+<h3>3a. Create the Sheet</h3>
+<ol>
+  <li>Go to <a href="https://sheets.google.com" target="_blank">sheets.google.com</a> → new blank sheet.</li>
+  <li>Rename the bottom tab <code>Sheet1</code> → <strong><code>LOGBOOK</code></strong> (exact, uppercase).</li>
+  <li>In row 1, add headers across columns A–J:
+    <pre><code>ID | Date | Time | Department | Name | SKU | Item Name | QTY | Notes | Status</code></pre>
+  </li>
+</ol>
+
+<h3>3b. Paste the Apps Script</h3>
+<ol>
+  <li>In the sheet: <strong>Extensions → Apps Script</strong>.</li>
+  <li>Select all existing code (Ctrl+A) → delete.</li>
+  <li>Open <code>apps-script/Code.gs</code> from this project repo → copy everything → paste into the Apps Script editor.</li>
+</ol>
+
+<h3>3c. Set the secret — <code class="key">APPS_SCRIPT_SECRET</code></h3>
+<ol>
+  <li>Near the top of <code>Code.gs</code>, find:
+    <pre><code>var SECRET = 'REPLACE_WITH_YOUR_SECRET';</code></pre>
+  </li>
+  <li>Replace with any random string. Example:
+    <pre><code>var SECRET = 'inventoryBotBeta2026_xK9pQ';</code></pre>
+  </li>
+  <li>Save (Ctrl+S). Remember this string — you'll paste it in three places: here, <code>.env.beta</code>, and the Supabase webhook URL (step 4).</li>
+</ol>
+
+<h3>3d. Deploy as Web App — <code class="key">APPS_SCRIPT_URL</code></h3>
+<ol>
+  <li>Click blue <strong>Deploy</strong> button (top right) → <strong>New deployment</strong>.</li>
+  <li>Gear icon next to "Select type" → <strong>Web app</strong>.</li>
+  <li>Settings:
+    <ul>
+      <li><strong>Description</strong>: <code>Inventory Bot Beta v1</code></li>
+      <li><strong>Execute as</strong>: Me</li>
+      <li><strong>Who has access</strong>: Anyone</li>
+    </ul>
+  </li>
+  <li>Click <strong>Deploy</strong> → authorize when prompted.</li>
+  <li>Google may show "hasn't verified this app" → <strong>Advanced</strong> → <strong>Go to [project] (unsafe)</strong> → <strong>Allow</strong>. Safe because it's your own script.</li>
+  <li>Copy the resulting URL: <code>https://script.google.com/macros/s/XXX.../exec</code></li>
+</ol>
+
+<h3>3e. Paste both into <code>.env.beta</code></h3>
+<pre><code>APPS_SCRIPT_URL=https://script.google.com/macros/s/XXX.../exec
+APPS_SCRIPT_SECRET=inventoryBotBeta2026_xK9pQ</code></pre>
+
+<div class="panel warn">
+  <strong>Every time you edit <code>Code.gs</code></strong> you must create a <strong>New Deployment</strong> (not just Save). "Manage deployments" doesn't pick up code changes. New deployments get new URLs — update <code>.env.beta</code> and the Supabase webhook URL accordingly.
+</div>
+
+<h2 id="webhook">4. Supabase Webhook → Apps Script</h2>
+<p>The webhook is what fires Apps Script whenever a row is inserted/updated in the <code>threads</code> table. No env var for this — it's configured in the Supabase dashboard.</p>
+
+<ol>
+  <li>Supabase dashboard → <strong>inventory-bot-beta</strong> project.</li>
+  <li>Left sidebar → <strong>Database</strong> → <strong>Webhooks</strong>.</li>
+  <li>Click <strong>Create a new hook</strong> (or <strong>Create Webhook</strong>).</li>
+  <li>Fill in:
+    <table>
+      <tr><th>Field</th><th>Value</th></tr>
+      <tr><td>Name</td><td><code>Sync to Google Sheets</code></td></tr>
+      <tr><td>Table</td><td><code>threads</code></td></tr>
+      <tr><td>Events</td><td>✅ Insert &nbsp;&nbsp; ✅ Update</td></tr>
+      <tr><td>Type</td><td>HTTP Request</td></tr>
+      <tr><td>HTTP Method</td><td>POST</td></tr>
+      <tr><td>URL</td><td>
+        <code>https://script.google.com/macros/s/XXX.../exec?secret=YOUR_SECRET</code><br>
+        <span class="placeholder">(Apps Script URL from step 3d, with <code>?secret=</code> + the exact string from step 3c)</span>
+      </td></tr>
+      <tr><td>HTTP Headers</td><td><code>Content-Type: application/json</code></td></tr>
+    </table>
+  </li>
+  <li>Click <strong>Create Webhook</strong>.</li>
+</ol>
+
+<div class="panel danger">
+  <strong>Secret must match exactly</strong> between <code>Code.gs</code> and the webhook URL query string. Mismatch = Apps Script silently rejects writes; the sheet won't update and nothing useful is logged.
+</div>
+
+<h3>Test the webhook</h3>
+<ol>
+  <li>Insert a test row in the <code>threads</code> table (Table Editor → Insert).</li>
+  <li>Watch the <code>LOGBOOK</code> sheet — a new row should appear within ~1–2 seconds.</li>
+  <li>If nothing appears:
+    <ul>
+      <li>Supabase → <strong>Database → Webhooks → [your hook] → Logs</strong> — look for 4xx/5xx responses.</li>
+      <li>Verify the <code>?secret=</code> in the URL matches <code>SECRET</code> in <code>Code.gs</code> exactly (case-sensitive).</li>
+      <li>Apps Script editor → <strong>Executions</strong> tab — see if it ran and what it logged.</li>
+      <li>Confirm the sheet tab is named exactly <code>LOGBOOK</code>.</li>
+    </ul>
+  </li>
+</ol>
+
+<h2 id="verify">5. Verify</h2>
+<ol>
+  <li>Save <code>.env.beta</code>.</li>
+  <li>Confirm gitignored:
+    <pre><code>git check-ignore .env.beta</code></pre>
+    Should print <code>.env.beta</code>.
+  </li>
+  <li>Start the bot in beta mode (check <code>package.json</code> scripts for the right command, e.g. <code>npm run start:beta</code>).</li>
+  <li>Bot should log "Logged in as &lt;botname&gt;" with no missing-env errors.</li>
+</ol>
+
+<div class="panel ok">
+  <strong>Done.</strong> Save the filled <code>.env.beta</code> somewhere safe (password manager) so the next reset/clone is a copy-paste, not a re-quest.
+</div>
+
+</body>
+</html>

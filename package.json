@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
-    "dev:beta": "nodemon -r dotenv/config src/index.js --dotenv_config_path=.env.beta",
+    "dev:beta": "nodemon -r dotenv/config src/index.js dotenv_config_path=.env.beta",
     "import-products": "node scripts/import-products.js",
     "test-admin-dm": "node scripts/test-admin-dm.js"
   },
