@@ -90,7 +90,24 @@ async function doProcessSubmission({ submissionId, date, time, department, name,
     threadId  = thread.id;
     messageId = starterMessage.id;
 
-    await saveThread({ submissionId, threadId, messageId, department, items, submitterName: name, notes });
+    // Integrity guard: the `threads` row drives the Supabase → Sheets webhook.
+    // If the insert fails, roll the Discord thread back so we never have a
+    // forum post without a matching DB row (which would also skip Sheets).
+    try {
+      await saveThread({ submissionId, threadId, messageId, department, items, submitterName: name, notes });
+    } catch (saveErr) {
+      console.error(`❌ saveThread failed for ${submissionId} — rolling back Discord thread ${threadId}:`, saveErr);
+      try {
+        await withTimeout(thread.delete('Rollback: Supabase insert failed'), DISCORD_API_TIMEOUT_MS, 'thread.delete (rollback)');
+      } catch (delErr) {
+        console.error(`❌ Rollback delete failed for thread ${threadId}:`, delErr);
+        await notifyAdmins(
+          `⚠️ Integrity failure for **${submissionId}**: Supabase insert failed AND Discord rollback failed.\n` +
+          `Orphan thread: <#${threadId}>\nManual cleanup required.\nsaveErr: ${saveErr.message || saveErr}\ndelErr: ${delErr.message || delErr}`
+        );
+      }
+      throw saveErr;
+    }
 
     console.log(`📝 Created thread "${threadName}" for ${submissionId}`);
 
