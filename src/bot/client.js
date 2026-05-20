@@ -72,15 +72,39 @@ async function doProcessSubmission({ submissionId, date, time, department, name,
   if (!existing) {
     const threadName = buildThreadTitle({ status: 'PENDING', name, department, date, submissionId });
 
-    const thread = await withTimeout(
-      forumChannel.threads.create({
-        name:        threadName,
-        message:     { embeds: [embed], components },
-        appliedTags: tagsForStatus('PENDING'),
-      }),
-      DISCORD_API_TIMEOUT_MS,
-      'threads.create',
+    // Integrity guard: a timed-out `threads.create` may still succeed on Discord's
+    // side after we've already bailed. Attach a deferred-cleanup hook so any
+    // thread that lands after the timeout is deleted (and admins are notified
+    // if even the cleanup fails). Without this, a slow Discord response leaves
+    // an orphan forum post with no DB row → no Sheets sync.
+    let timedOut = false;
+    const createPromise = forumChannel.threads.create({
+      name:        threadName,
+      message:     { embeds: [embed], components },
+      appliedTags: tagsForStatus('PENDING'),
+    });
+    createPromise.then(
+      (thread) => {
+        if (!timedOut) return;
+        console.warn(`🧹 [${submissionId}] threads.create resolved AFTER timeout — cleaning up orphan thread ${thread.id}`);
+        thread.delete('Rollback: thread.create timed out').catch(async (delErr) => {
+          console.error(`❌ [${submissionId}] Orphan thread delete failed:`, delErr.message || delErr);
+          await notifyAdmins(
+            `⚠️ Integrity failure for **${submissionId}**: threads.create timed out but Discord later created thread ${thread.id}, and the cleanup delete also failed.\n` +
+            `Orphan thread: <#${thread.id}>\nManual cleanup required.\ndelErr: ${delErr.message || delErr}`
+          );
+        });
+      },
+      () => { /* create rejected — no cleanup needed */ }
     );
+
+    let thread;
+    try {
+      thread = await withTimeout(createPromise, DISCORD_API_TIMEOUT_MS, 'threads.create');
+    } catch (err) {
+      if (err.message?.startsWith('Discord API timeout')) timedOut = true;
+      throw err;
+    }
 
     const starterMessage = await withTimeout(
       thread.fetchStarterMessage(),
