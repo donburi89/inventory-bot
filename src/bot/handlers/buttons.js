@@ -71,6 +71,9 @@ async function handleStage1Ops(interaction, action, submissionId, embed) {
   const statusLine = `🔄 Status updated to **${ACTION}** by **${userName}** (OPS) — ${date}, ${time}`;
   const updatedEmbed = buildStatusEmbed(embed, statusLine);
 
+  // Save first: if this fails, the buttons stay and the user sees an error.
+  await updateThreadStatus(submissionId, ACTION, userName);
+
   try {
     await interaction.message.edit({ embeds: [updatedEmbed], components: [] });
   } catch (err) {
@@ -78,7 +81,6 @@ async function handleStage1Ops(interaction, action, submissionId, embed) {
     return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
   }
 
-  await updateThreadStatus(submissionId, ACTION, userName);
   updateThreadTitle(submissionId, ACTION).catch(e => console.error('Title update failed:', e));
 
   if (isTerminal) {
@@ -124,15 +126,16 @@ async function handleStage2Ops(interaction, action, submissionId) {
   const statusLine = `✅ **CONFIRMED: ${ACTION}** — finalised by **${userName}** (OPS) — ${date}, ${time}`;
   const updatedEmbed = buildStatusEmbed(starterEmbed, statusLine);
 
+  await confirmPendingAction(submissionId, ACTION, userName);
+
+  // The request is now final, so a retry would be refused: finish the Discord steps best-effort.
   try {
     await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
     await interaction.message.edit({ components: [] });
   } catch (err) {
-    console.error('Embed edit failed:', err.message);
-    return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
+    console.error('Embed edit failed (request already saved as final):', err.message);
   }
 
-  await confirmPendingAction(submissionId, ACTION, userName);
   updateThreadTitle(submissionId, `CONFIRMED:${ACTION}`).catch(e => console.error('Title update failed:', e));
 
   await announceInThread(interaction.message, codeBlock(
@@ -217,6 +220,9 @@ async function handleStage2OpsRevert(interaction, submissionId) {
   const statusLine = `🔙 Status reverted to **Stage 1** by **${userName}** — ${date}, ${time}`;
   const updatedEmbed = buildStatusEmbed(starterEmbed, statusLine);
 
+  // Without this the database (and Sheets) kept the old stage-1 status after a revert.
+  await updateThreadStatus(submissionId, 'PENDING', userName);
+
   try {
     await starterMsg.edit({ embeds: [updatedEmbed], components: [stage1OpsRow(submissionId), opsNoteRow(submissionId)] });
     await interaction.message.edit({ components: [] });
@@ -270,18 +276,18 @@ async function handleConfirm(interaction, action, submissionId) {
     const statusLine = `✅ **CONFIRMED: ${confirmedStatus}**${splitSummary} — prompted by **${originalSubmitter}**, confirmed by **${userName}** (OPS) — ${date}, ${time}`;
     const updatedEmbed = buildStatusEmbed(starterEmbed, statusLine);
 
-    try {
-      await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
-      await interaction.message.edit({ components: [] });
-    } catch (err) {
-      console.error('Embed edit failed:', err.message);
-      return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
-    }
-
     if (confirmedStatus === 'RESOLVED') {
       await confirmPendingResolution(submissionId, userName);
     } else {
       await confirmPendingAction(submissionId, confirmedStatus, userName);
+    }
+
+    // The request is now final, so a retry would be refused: finish the Discord steps best-effort.
+    try {
+      await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
+      await interaction.message.edit({ components: [] });
+    } catch (err) {
+      console.error('Embed edit failed (request already saved as final):', err.message);
     }
 
     updateThreadTitle(submissionId, `CONFIRMED:${confirmedStatus}`).catch(e => console.error('Title update failed:', e));
@@ -299,6 +305,8 @@ async function handleConfirm(interaction, action, submissionId) {
     const statusLine = `❌ Proof **REJECTED** by **${userName}** (OPS) — ${date}, ${time}`;
     const updatedEmbed = buildStatusEmbed(starterEmbed, statusLine);
 
+    await updateThreadStatus(submissionId, 'REJECTED_BY_OPS', userName);
+
     try {
       await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
       await cleanThreadButtons(starterMsg.channel);
@@ -313,7 +321,6 @@ async function handleConfirm(interaction, action, submissionId) {
       return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
     }
 
-    await updateThreadStatus(submissionId, 'REJECTED_BY_OPS', userName);
     return interaction.deleteReply();
   }
 }

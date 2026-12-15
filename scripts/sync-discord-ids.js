@@ -2,7 +2,7 @@
  * One-time script: Sync Discord user IDs → employees table.
  *
  * Usage:
- *   node scripts/sync-discord-ids.js                  (uses .env)
+ *   node -r dotenv/config scripts/sync-discord-ids.js                                 (uses .env)
  *   node -r dotenv/config scripts/sync-discord-ids.js dotenv_config_path=.env.beta
  *
  * What it does:
@@ -13,7 +13,8 @@
  *   5. Writes matched IDs to the database (with confirmation prompt)
  */
 
-require('dotenv').config();
+// Env vars come from the -r dotenv/config preload (see Usage): loading .env here
+// would fill any key missing from .env.beta with its production value.
 
 const { Client, GatewayIntentBits } = require('discord.js');
 const { createClient } = require('@supabase/supabase-js');

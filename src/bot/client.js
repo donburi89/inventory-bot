@@ -1,4 +1,4 @@
-const { ChannelType } = require('discord.js');
+const { ChannelType, MessageFlags } = require('discord.js');
 const { client }      = require('./discord-client');
 const { handleButton, handleModalSubmit } = require('./interactions');
 const { buildInitialEmbed, stage1OpsRow, stage1SundaySalesRow, opsNoteRow } = require('./messages');
@@ -14,13 +14,20 @@ client.once('clientReady', () => {
 
 client.on('interactionCreate', async (interaction) => {
   try {
-    if (interaction.isButton())      return handleButton(interaction);
-    if (interaction.isModalSubmit()) return handleModalSubmit(interaction);
+    // await so a failing handler lands in the catch below instead of crashing the process
+    if (interaction.isButton())      return await handleButton(interaction);
+    if (interaction.isModalSubmit()) return await handleModalSubmit(interaction);
   } catch (err) {
     console.error('Interaction error:', err);
-    if (!interaction.replied && !interaction.deferred) {
-      await interaction.reply({ content: '⚠️ An error occurred. Please try again.' });
-    }
+    // Raised by the database when a finished request is clicked again (see supabase/migrations).
+    const content = String(err?.message).includes('ALREADY_FINAL')
+      ? '🚫 This request has already been finalised and cannot be changed.'
+      : '⚠️ An error occurred. Please try again.';
+    // The interaction may already be acknowledged or expired; never let the error reply throw.
+    const reply = interaction.deferred || interaction.replied
+      ? interaction.editReply({ content, components: [] })
+      : interaction.reply({ content, flags: MessageFlags.Ephemeral });
+    await reply.catch(() => {});
   }
 });
 

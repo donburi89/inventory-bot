@@ -4,8 +4,8 @@
   "description": "Inventory tracking system with Discord bot, Supabase, and Google Sheets",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js",
-    "dev": "nodemon src/index.js",
+    "start": "node -r dotenv/config src/index.js",
+    "dev": "nodemon -r dotenv/config src/index.js",
     "dev:beta": "nodemon -r dotenv/config src/index.js dotenv_config_path=.env.beta",
     "import-products": "node scripts/import-products.js",
     "test-admin-dm": "node scripts/test-admin-dm.js"

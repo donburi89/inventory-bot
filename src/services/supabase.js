@@ -77,23 +77,14 @@ async function getPendingAction(submissionId) {
   return data ?? null;
 }
 
+// stage1_by/stage1_at are set by the set_thread_stage_completion trigger, and the
+// Sheets webhook receives the full row, so they are never written from here.
 async function confirmPendingAction(submissionId, confirmedStatus, confirmedBy) {
-  // Read current stage1 data so it's explicitly included in the update payload.
-  // The Supabase webhook only sends columns from this UPDATE, not the full row,
-  // so stage1 fields (set in a prior update) would otherwise be missing.
-  const { data: current } = await supabase
-    .from('threads')
-    .select('stage1_by, stage1_at, ops_note')
-    .eq('submission_id', submissionId)
-    .single();
-
   const { error } = await supabase
     .from('threads')
     .update({
       status:         `CONFIRMED:${confirmedStatus}`,
       updated_by:     confirmedBy,
-      stage1_by:      current?.stage1_by ?? null,
-      stage1_at:      current?.stage1_at ?? null,
       stage2_by:      confirmedBy,
       stage2_at:      new Date().toISOString(),
       pending_action: null,
@@ -215,22 +206,11 @@ async function setPendingResolution(submissionId, resolutions, pendingBy) {
 }
 
 async function confirmPendingResolution(submissionId, confirmedBy) {
-  // Read current stage1 data so it's explicitly included in the update payload.
-  // The Supabase webhook only sends columns from this UPDATE, not the full row,
-  // so stage1 fields (set in a prior update) would otherwise be missing.
-  const { data: current } = await supabase
-    .from('threads')
-    .select('stage1_by, stage1_at, ops_note')
-    .eq('submission_id', submissionId)
-    .single();
-
   const { error } = await supabase
     .from('threads')
     .update({
       status: 'CONFIRMED:RESOLVED',
       updated_by: confirmedBy,
-      stage1_by: current?.stage1_by ?? null,
-      stage1_at: current?.stage1_at ?? null,
       stage2_by: confirmedBy,
       stage2_at: new Date().toISOString(),
       pending_action: null,

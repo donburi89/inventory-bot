@@ -1,4 +1,5 @@
-require('dotenv').config();
+// Env vars are loaded by the npm script (-r dotenv/config), never here: loading .env
+// again would fill any key missing from .env.beta with its production value.
 const express = require('express');
 const cors    = require('cors');
 const path    = require('path');
