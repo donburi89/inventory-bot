@@ -13,6 +13,5 @@ files/
 scripts/test-admin-dm.js
 *.csv
 *.sql
-apps-script/
 inventory-report.html
 !supabase/migrations/*.sql

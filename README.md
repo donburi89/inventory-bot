@@ -125,9 +125,9 @@ No Google Cloud Console. No service accounts. No JSON keys.
 ### 3b. Add the Apps Script
 1. In your Sheet, go to **Extensions → Apps Script**
 2. Delete any existing code in `Code.gs`
-3. Paste the entire contents of `apps-script/Code.gs` from this project
-4. Change the `SECRET` variable at the top to any random string you choose
-   (e.g. `var SECRET = 'my-super-secret-123';`)
+3. Paste the entire contents of `apps-script/Code.gs` from this project, unchanged (it holds no secrets)
+4. Go to **Project Settings** (gear) → **Script Properties** → add `WEBHOOK_SECRET` = a long random string you choose.
+   Until it is set, the script refuses every call.
 5. Click **Save** (floppy disk icon)
 
 ### 3c. Deploy as a Web App
@@ -146,12 +146,15 @@ No Google Cloud Console. No service accounts. No JSON keys.
 5. Select Events: `Insert` and `Update`
 6. Set Type: `HTTP Request`
 7. Set HTTP Method: `POST`
-8. Set URL: Paste your Apps Script Web App URL and append `?secret=my-super-secret-123` (matching the `SECRET` in `Code.gs`)
-   - Example: `https://script.google.com/macros/s/YOUR_ID/exec?secret=my-super-secret-123`
+8. Set URL: Paste your Apps Script Web App URL and append `?secret=` plus your `WEBHOOK_SECRET`
+   - Example: `https://script.google.com/macros/s/YOUR_ID/exec?secret=YOUR_WEBHOOK_SECRET`
 9. Set Headers: Add `Content-Type: application/json`
 10. Click **Create Webhook**
 
-> ⚠️ Any time you edit Code.gs, you must create a **New Deployment** (not "Manage deployments") for changes to take effect.
+> ⚠️ To release a change to Code.gs, use **Deploy → Manage deployments → edit (pencil) → Version: New version → Deploy**.
+> This keeps the same URL. "New deployment" creates a new URL that the Supabase webhook doesn't call.
+>
+> Before releasing, run `node apps-script/check.js apps-script/Code.gs`: it replays real webhook sequences against a fake sheet.
 
 ---
 
@@ -223,6 +226,11 @@ PENDING
 
 ```
 inventory-bot/
+├── apps-script/
+│   ├── Code.gs                   # Sheets sync web app (paste into the LOGBOOK sheet's Apps Script)
+│   ├── appsscript.json           # Its manifest
+│   └── check.js                  # Replay test: node apps-script/check.js apps-script/Code.gs
+├── supabase/migrations/          # Database changes, applied with supabase db push
 ├── src/
 │   ├── index.js                  # Express app + bot startup (reads PORT)
 │   ├── bot/
@@ -250,4 +258,4 @@ inventory-bot/
 └── package.json
 ```
 
-`apps-script/Code.gs` and the other `.sql` files are kept out of git (see `.gitignore`).
+Other `.sql` files are kept out of git (see `.gitignore`). Secrets never go in the repo: the Apps Script reads its secret from Script Properties.
