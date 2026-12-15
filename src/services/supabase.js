@@ -242,25 +242,6 @@ async function confirmPendingResolution(submissionId, confirmedBy) {
 
 // ─── Logbook Manager Helpers ──────────────────────────────────────────────────
 
-async function getAllThreads() {
-  const { data, error } = await supabase
-    .from('threads')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error) throw error;
-  return data ?? [];
-}
-
-async function updateThreadDetails(submissionId, updates) {
-  const { error } = await supabase
-    .from('threads')
-    .update({
-      ...updates,
-    })
-    .eq('submission_id', submissionId);
-  if (error) throw error;
-}
-
 module.exports = {
   getNextRequestId,
   getThread,
@@ -276,7 +257,5 @@ module.exports = {
   getResolutionDraft,
   clearResolutionDraft,
   setPendingResolution,
-  confirmPendingResolution,
-  getAllThreads,
-  updateThreadDetails
+  confirmPendingResolution
 };

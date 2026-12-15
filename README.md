@@ -2,18 +2,67 @@
 
 A full-stack inventory tracking system with an HTML submission form, Discord bot (forum posts + interactive buttons/modals), Supabase database, and Google Sheets logging.
 
+> **Status: live in production on [Railway](https://railway.com).** Every push to `main` redeploys automatically. See [Hosting (Railway)](#hosting-railway).
+
 ---
 
 ## Architecture Overview
 
 ```
-Browser Form  →  POST /api/submit  →  Express Server
+Browser Form  →  POST /api/submit  →  Express Server + Discord Bot  (one Railway service)
                                            │
-                              ┌────────────┼────────────┐
-                              ▼            ▼            ▼
-                         Discord Bot   Supabase    Google Sheets
-                       (Forum thread)  (Registry)  (Apps Script)
+                              ┌────────────┴────────────┐
+                              ▼                         ▼
+                         Discord Forum              Supabase
+                         (thread + buttons)         (threads table)
+                                                        │  Database Webhook
+                                                        ▼
+                                                   Google Sheets
+                                                   (Apps Script)
 ```
+
+---
+
+## Hosting (Railway)
+
+The bot and the form run as one Node process on Railway.
+
+| | |
+|---|---|
+| Project / service | `agile-endurance` / `inventory-bot` |
+| Environment | `production` |
+| Source | GitHub `donburi89/inventory-bot`, branch `main` (auto-deploy on push) |
+| Region | Southeast Asia (Singapore), 1 replica |
+| Build | Railpack (detects Node, runs `npm install`, starts with `npm start`) |
+| Port | Railway sets `PORT`; the app reads it (`src/index.js`) |
+| Public URL | Railway-generated domain, shown under the service's **Settings → Networking** |
+
+### Deploying a change
+1. Test it locally against the beta bot first (see [README_BETA.md](README_BETA.md)).
+2. Merge into `main` (e.g. via a PR from `beta`).
+3. Railway builds and swaps in the new deployment. Watch it under the service's **Deployments** tab.
+
+### Environment variables
+Set in Railway under the service's **Variables** tab, not in a file. Changing a variable triggers a redeploy.
+
+| Variable | Used for |
+|---|---|
+| `DISCORD_TOKEN` | Bot login |
+| `DISCORD_GUILD_ID` | Your server |
+| `DISCORD_FORUM_CHANNEL_ID` | Forum channel where submissions are posted |
+| `DISCORD_OPS_ROLE_ID`, `DISCORD_MANAGEMENT_ROLE_ID`, `DISCORD_SALES_ROLE_ID` | Button permissions |
+| `DISCORD_TAG_PENDING_ID`, `DISCORD_TAG_SALES_ID`, `DISCORD_TAG_TECH_ID`, `DISCORD_TAG_TECHTIME_ID`, `DISCORD_TAG_DONE_ID` | Forum tags per status |
+| `DISCORD_ADMIN_USER_IDS` | Comma-separated users who get admin DMs |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Database |
+
+`PORT` is provided by Railway; don't set it yourself.
+
+### Logs, restarts, rollbacks
+- **Logs**: service → **Deployments** → pick a deployment → **View logs**. A healthy start prints `🚀 Server running at ...`.
+- **Restart**: on the active deployment, use **Restart** (no rebuild).
+- **Roll back**: on an earlier successful deployment, use **Redeploy** / **Rollback**.
+
+If the bot is down, follow [EMERGENCY_GUIDE.md](EMERGENCY_GUIDE.md) for manual logbook operation.
 
 ---
 
@@ -106,22 +155,27 @@ No Google Cloud Console. No service accounts. No JSON keys.
 
 ---
 
-## Step 4 — Project Setup
+## Step 4 — Local Setup
+
+Production runs on Railway (see [Hosting](#hosting-railway)). These steps are for developing on your own machine.
 
 ```bash
 cd inventory-bot
 npm install
-cp .env.example .env
-# Fill in all values in .env
 ```
+
+Create `.env` (or `.env.beta` for the test bot) with the variables listed under [Environment variables](#environment-variables).
+
+> ⚠️ Don't run locally with the **production** `DISCORD_TOKEN` while Railway is live: two copies of the bot would both answer the same buttons. Use the beta bot and `npm run dev:beta` instead.
 
 ---
 
-## Step 5 — Run
+## Step 5 — Run Locally
 
 ```bash
-npm run dev    # development (auto-restart)
-npm start      # production
+npm run dev:beta   # test bot, reads .env.beta (auto-restart)
+npm run dev        # reads .env (auto-restart)
+npm start          # what Railway runs
 ```
 
 Open http://localhost:3000 to see the form.
@@ -169,23 +223,31 @@ PENDING
 
 ```
 inventory-bot/
-├── apps-script/
-│   └── Code.gs                   # Paste into Google Apps Script editor
 ├── src/
-│   ├── index.js                  # Express app + bot startup
+│   ├── index.js                  # Express app + bot startup (reads PORT)
 │   ├── bot/
-│   │   ├── client.js             # Discord client, forum post logic
-│   │   ├── interactions.js       # Button + modal handlers
+│   │   ├── client.js             # Login, forum post logic
+│   │   ├── discord-client.js     # Shared Discord client
+│   │   ├── interactions.js       # Routes buttons/modals to handlers/
+│   │   ├── handlers/             # buttons.js, modals.js
 │   │   ├── messages.js           # Embed + button row builders
 │   │   ├── modals.js             # Modal definitions
-│   │   └── permissions.js        # Role checks
+│   │   ├── permissions.js        # Role checks
+│   │   ├── thread-title.js       # Thread titles + forum tags
+│   │   ├── sunday-mode.js        # Sunday sales flow
+│   │   ├── admin-notify.js       # Admin DMs
+│   │   └── utils/helpers.js
 │   ├── routes/
-│   │   └── submit.js             # POST /api/submit
+│   │   ├── submit.js             # POST /api/submit
+│   │   ├── products.js           # Product lookup for the form
+│   │   └── employees.js          # Employee lookup for the form
 │   └── services/
 │       └── supabase.js           # DB read/write
 ├── public/
 │   └── index.html                # Submission form
-├── supabase_schema.sql           # Run once in Supabase SQL Editor
-├── .env.example                  # Copy to .env and fill in
+├── scripts/                      # import-products, sync-discord-ids
+├── supabase_products*.sql        # Product table + data
 └── package.json
 ```
+
+`apps-script/Code.gs` and the other `.sql` files are kept out of git (see `.gitignore`).
