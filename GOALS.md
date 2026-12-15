@@ -40,7 +40,7 @@ so the Sheet stayed PENDING (REQ-3185, 3189, 3192 on 2026-12-15).
 | # | Goal | Done when | Status |
 |---|------|-----------|--------|
 | C1 | Fixed `Code.gs` handles out-of-order updates | `node apps-script/check.js apps-script/Code.gs` passes all 9 checks | ✅ |
-| C2 | Fixed script runs on the beta Sheet | Beta script has `WEBHOOK_SECRET` in Script Properties, new code released with **Manage deployments → New version**, and a request clicked to TECH within seconds of creation shows TECH in "LOGBOOK - BETA BRANCH" | ⬜ |
+| C2 | Fixed script runs on the beta Sheet | Beta script has `WEBHOOK_SECRET` in Script Properties, new code released with **Manage deployments → New version**, and a request clicked to TECH within seconds of creation shows TECH in "LOGBOOK - BETA BRANCH" | ✅ version 5, 2026-12-16: ops note, create-then-TECH, and status-before-rows (`{"created":1}`) all correct; test data removed |
 | C3 | Fixed script runs on the production Sheet | Same as C2 on "LOGBOOK - IN PRODUCTION", with production's own secret; deployment URL unchanged | ⬜ |
 | C4 | No new missed updates | For a week after C3, Sheet statuses match `threads.status` for every new request | ⬜ |
 
