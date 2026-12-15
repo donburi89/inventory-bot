@@ -1,0 +1,91 @@
+# Goals
+
+Every change approved so far, each with a check that says when it is done.
+Status as of 2026-12-16. Work happens on `beta`, is tested with the beta bot, then is
+merged into `main` (no PRs). A push to `main` redeploys production on Railway.
+
+Legend: ✅ done · 🟡 in progress · ⬜ not started
+
+---
+
+## A. Done
+
+| # | Goal | Done when | Status |
+|---|------|-----------|--------|
+| A1 | README describes the live Railway setup | README has the Hosting (Railway) section, on `main` (`c8a928a`) | ✅ |
+| A2 | Work on a `beta` branch, no PRs | `beta` exists on GitHub, merged up to date with `main` (`62b2155`) | ✅ |
+| A3 | Sheets sync script kept in the repo, without keys | `apps-script/Code.gs` committed; no secret or deployment URL in git (`9ea6e5e`) | ✅ |
+
+## B. Bug fixes (approved: "do the fixes first")
+
+Code is committed on `beta` (`35dfca6`). Nothing here is live until B9.
+
+| # | Goal | Done when | Status |
+|---|------|-----------|--------|
+| B1 | A failing button or popup never crashes the bot | Handlers are awaited in `client.js`; on beta, a forced Supabase error shows "An error occurred" and the bot keeps running | 🟡 code done, beta test pending |
+| B2 | Save to Supabase before editing Discord | A failed save leaves the buttons in place; after a final save, Discord updates still finish | 🟡 code done, beta test pending |
+| B3 | "Change Status" really resets the request | After a revert, `threads.status` is `PENDING` and the Sheet row says PENDING | 🟡 code done, beta test pending |
+| B4 | Proof messages never ping @everyone, roles or users | Writing `@everyone` in proof notes on beta sends no notification | 🟡 code done, beta test pending |
+| B5 | Proof notes can't break the 2000-char message limit | Notes are capped at 1000 chars; an over-long proof is refused before anything is saved | 🟡 code done, beta test pending |
+| B6 | Beta runs can never use production settings | `npm run dev:beta` loads only `.env.beta` (tested: a key only in `.env` stays unset) | ✅ |
+| B7 | Finished requests are final | Clicking an old button on a CONFIRMED or CANCELLED request shows "already finalised" and changes nothing. Rule is in `supabase/migrations/20261216120000_finished_requests_are_final.sql` | 🟡 applied to the **beta** database and tested there; not in production |
+| B8 | Confirm no longer reads and rewrites "who did stage 1" | Confirm functions don't touch `stage1_by` / `stage1_at` (the trigger owns them) | 🟡 code done, beta test pending |
+| B9 | All of B goes live | (1) `.env.beta` created, (2) the click-through in section F passes on beta, (3) `beta` merged into `main` and Railway deploy is SUCCESS, (4) **then** the B7 migration is applied to production, never before (3) | ⬜ |
+
+## C. Google Sheet sync (approved: "let's find a way to fix this")
+
+Missed updates: a status change that arrives right after a request is created was dropped,
+so the Sheet stayed PENDING (REQ-3185, 3189, 3192 on 2026-12-15).
+
+| # | Goal | Done when | Status |
+|---|------|-----------|--------|
+| C1 | Fixed `Code.gs` handles out-of-order updates | `node apps-script/check.js apps-script/Code.gs` passes all 9 checks | ✅ |
+| C2 | Fixed script runs on the beta Sheet | Beta script has `WEBHOOK_SECRET` in Script Properties, new code released with **Manage deployments → New version**, and a request clicked to TECH within seconds of creation shows TECH in "LOGBOOK - BETA BRANCH" | ⬜ |
+| C3 | Fixed script runs on the production Sheet | Same as C2 on "LOGBOOK - IN PRODUCTION", with production's own secret; deployment URL unchanged | ⬜ |
+| C4 | No new missed updates | For a week after C3, Sheet statuses match `threads.status` for every new request | ⬜ |
+
+## D. Ways of working (approved)
+
+| # | Goal | Done when | Status |
+|---|------|-----------|--------|
+| D1 | No Docker | Database changes are SQL files in `supabase/migrations/`, applied with `supabase db push --remote` or the Supabase SQL editor; nothing requires Docker | 🟡 first migration follows this |
+| D2 | Database changes go to beta first | Every migration is applied and tested on the beta project before production | 🟡 followed for B7 |
+
+## E. Approved idea, design still to choose
+
+| # | Goal | Open decision | Status |
+|---|------|---------------|--------|
+| E1 | Simpler split flow for Sales (your idea: use the new Discord components), after the B fixes are live | A: one screen with a dropdown per item (no batches, no typing) · B: number boxes in the existing popups | ⬜ waiting on your choice |
+
+---
+
+## Not approved yet (proposed, waiting on a decision)
+
+- Correct the 3 stale production Sheet rows (REQ-3185, 3189, 3192 should say TECH).
+- Rotate the Sheet webhook secret (the production value is in the public `SETUP_GUIDE.md` and git history) and remove it from the guide.
+- Redesign the forum posts with Components V2, and draw them from the database ("render from DB").
+- Put the full database schema in the repo (one-time `pg_dump --schema-only`, no Docker) and remove the beta/production drift.
+- Testing setup: `node --test` for the split parser, Sunday mode and button routing; `npm run check:beta` to validate beta IDs; a written beta checklist.
+- Clean shutdown on deploy (SIGTERM) and a `/health` check.
+- Remaining audit items (unreachable Operations split code, unused `uuid`/`cors`, stray `src/bot/package.json`, README permission table).
+
+## Declined
+
+- Form access key for the public web form ("we don't need it"). The form and `/api/employees` stay open.
+
+---
+
+## F. Beta click-through for B9
+
+Run with `npm run dev:beta`; tick every row before merging to `main`.
+
+- [ ] Submit the form: thread created with the Pending tag; Sheet row PENDING
+- [ ] Ops: TRANSFERRED / TECH / TECHTIME / CANCELLED each update the post, the database and the Sheet
+- [ ] Sales clicking an Ops button gets a private "only Ops" reply, nothing changes
+- [ ] Change Status: post shows Stage 1 buttons, `threads.status` = PENDING
+- [ ] Sales SOLD with proof (notes containing `@everyone`): nobody is pinged; Confirm finalises it
+- [ ] Reject (Cancel on the proof): status REJECTED_BY_OPS, Sales buttons come back
+- [ ] Split with more than 5 items, then proof and Confirm: Sheet shows the SOLD/RETURNED rows
+- [ ] Click an old button on a finished request: "already finalised", nothing changes
+- [ ] Proof with very long notes and 5 photos: refused with "too long", nothing saved
+- [ ] Stop Supabase access (wrong key in `.env.beta`), click a button: error reply, bot still running
