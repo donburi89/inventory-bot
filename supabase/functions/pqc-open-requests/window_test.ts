@@ -16,7 +16,7 @@ let pass = 0, fail = 0;
 const ok = (cond: boolean, name: string, extra?: unknown) => { if (cond) pass++; else { fail++; console.log("FAIL:", name, extra ?? ""); } };
 const WORD = "test-word-" + "x".repeat(40);
 const URL0 = "http://window.test/functions/v1/pqc-open-requests";
-const call = (headers: Record<string, string> = {}, method = "GET") => { calls = []; return handler(new Request(URL0, { method, headers })); };
+const call = (headers: Record<string, string> = {}) => { calls = []; return handler(new Request(URL0, { headers })); };
 // the stand-in database answers like Supabase: the rows, and "first-last/total" in Content-Range
 const list = (rows: unknown[], total: number | string = rows.length) =>
   new Response(JSON.stringify(rows), { headers: { "Content-Range": (rows.length ? "0-" + (rows.length - 1) : "*") + "/" + total } });
@@ -48,14 +48,11 @@ for (const [name, h] of [["missing", {}], ["wrong", { "x-pqc-key": "nope" }], ["
   ok(r.status === 401 && calls.length === 0 && !("requests" in body), "refused: " + name, r.status);
 }
 
-// 3. only GET
-for (const m of ["POST", "PUT", "PATCH", "DELETE"]) { r = await call({ "x-pqc-key": WORD }, m); ok(r.status === 405 && calls.length === 0, m + " is refused, no database call", r.status); }
-
 // 4. the right word: the list, with only the allowed columns and item details
 answer = () => list(ROWS);
 r = await call({ "x-pqc-key": WORD });
 let b = await r.json();
-ok(r.status === 200 && b.count === 2 && b.complete === true, "right word: 200 and the count", [r.status, b.count]);
+ok(r.status === 200 && b.requests.length === 2 && b.complete === true, "right word: 200, both requests, complete", [r.status, b.requests.length]);
 ok(JSON.stringify(Object.keys(b.requests[0])) === JSON.stringify(["id", "department", "status", "items", "notes", "ops_note", "created_at"]), "only the 7 allowed columns go out", Object.keys(b.requests[0]));
 ok(JSON.stringify(b.requests[0].items) === JSON.stringify([{ sku: "A1", item_name: "Thing", qty: 3 }, { sku: "B2", item_name: "Other", qty: 1 }]), "items: only sku, item_name, qty, in the same order", b.requests[0].items);
 ok(!/SOMEONE|SECRET|999|thread_id|message_id|stage1_by/.test(JSON.stringify(b)), "nothing else from the row leaks out");
@@ -64,7 +61,7 @@ ok(r.headers.get("cache-control") === "no-store", "the answer is not to be cache
 ok(calls.length === 1 && calls[0].method === "GET", "one database call, a read");
 const u = new URL(calls[0].url);
 ok(u.pathname === "/rest/v1/threads" && u.searchParams.get("select") === "id,department,status,items,notes,ops_note,created_at" &&
-  u.searchParams.get("status") === "in.(PENDING,TECH,TECHTIME)" && u.searchParams.get("limit") === "1000", "the read asks only for the 7 columns and the 3 open statuses", calls[0].url);
+  u.searchParams.get("status") === "in.(PENDING,TECH,TECHTIME)", "the read asks only for the 7 columns and the 3 open statuses", calls[0].url);
 ok(calls[0].headers.apikey === "legacy-key" && calls[0].headers.Authorization === "Bearer legacy-key", "legacy key: sent the legacy way");
 ok(calls[0].headers.Prefer === "count=exact", "the read asks Supabase for the true total");
 ok(!JSON.stringify(b).includes("legacy-key") && !JSON.stringify(b).includes(WORD), "the answer holds neither the logbook's key nor the secret word");
@@ -88,7 +85,7 @@ ok(r.status === 502, "an answer that is not a list: 502", r.status);
 
 // 7. complete = true only when Supabase's own total matches the rows read
 const many = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i, items: [] }));
-const flag = async (res: Response) => { answer = () => res; const x = await (await call({ "x-pqc-key": WORD })).json(); return [x.count, x.complete]; };
+const flag = async (res: Response) => { answer = () => res; const x = await (await call({ "x-pqc-key": WORD })).json(); return [x.requests.length, x.complete]; };
 ok(JSON.stringify(await flag(list(many(50), 60))) === "[50,false]", "Supabase cut the list at 50 of 60: complete = false");
 ok(JSON.stringify(await flag(list(many(1000), 1500))) === "[1000,false]", "1000 of 1500: complete = false");
 ok(JSON.stringify(await flag(list(many(1000), 1000))) === "[1000,true]", "exactly 1000 of 1000: complete = true");

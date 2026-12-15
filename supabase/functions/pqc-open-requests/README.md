@@ -22,7 +22,7 @@ cd supabase/functions/pqc-open-requests
 deno run --allow-env --allow-read window_test.ts
 ```
 
-It runs the real `index.ts` against a stand-in database and should end with `35 passed, 0 failed`.
+It runs the real `index.ts` against a stand-in database and should end with `31 passed, 0 failed`.
 
 ## Put it on Supabase
 

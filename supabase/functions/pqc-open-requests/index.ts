@@ -6,8 +6,6 @@
 
 const OPEN = ["PENDING", "TECH", "TECHTIME"]; // the statuses a Tech can claim
 const COLUMNS = "id,department,status,items,notes,ops_note,created_at";
-const MAX = 1000; // shortcut: at most 1000 open requests in one answer (60 on live today), page when it gets near.
-// The answer says complete = false when there are more, so the caller never takes a cut list for the whole list.
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -41,13 +39,12 @@ function ownKeys(): Record<string, string>[] {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method !== "GET") return json({ error: "Only GET." }, 405);
   const word = Deno.env.get("PQC_WINDOW_KEY") ?? "";
   if (word.length < 32) return json({ error: "The window is switched off." }, 503);
   if (!(await same(req.headers.get("x-pqc-key") ?? "", word))) return json({ error: "Not allowed." }, 401);
 
   const url = (Deno.env.get("SUPABASE_URL") ?? "") + "/rest/v1/threads?select=" + COLUMNS +
-    "&status=in.(" + OPEN.join(",") + ")&order=id.asc&limit=" + MAX;
+    "&status=in.(" + OPEN.join(",") + ")&order=id.asc";
   let rows: unknown = null, total = NaN;
   for (const headers of ownKeys()) {
     try {
@@ -78,5 +75,5 @@ Deno.serve(async (req: Request) => {
     created_at: r.created_at,
   }));
   // complete only when Supabase's own total matches what was read; no total given counts as not complete
-  return json({ requests, count: requests.length, complete: total === requests.length });
+  return json({ requests, complete: total === requests.length });
 });
