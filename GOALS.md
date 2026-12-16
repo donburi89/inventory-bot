@@ -57,13 +57,14 @@ above each cell. On 9,200 rows, adding a request took an estimated 2 minutes; me
 | D1 | No Docker | Database changes are SQL files in `supabase/migrations/`, applied with `supabase db push --remote` or the Supabase SQL editor; nothing requires Docker | 🟡 first migration follows this |
 | D2 | Database changes go to beta first | Every migration is applied and tested on the beta project before production | 🟡 followed for B7 |
 
-## E. Approved idea, design still to choose
+## E. Split, dropdown and table
 
 | # | Goal | Open decision | Status |
 |---|------|---------------|--------|
-| E1 | Simpler split flow for Sales (your idea: use the new Discord components), after the B fixes are live | A: one screen with a dropdown per item (no batches, no typing) · B: number boxes in the existing popups | ⬜ waiting on your choice |
+| E1 | Simpler split for Sales: pick what was returned instead of typing | One popup with the returned items and the proof photos, no typing and no batches. Requests over 75 pieces (1 of 125 past splits) keep the typing popup | 🟡 on beta, 24 simulated checks pass 2026-12-16. Not live. Still to do: open and submit it in Discord (REQ-022) |
 | E2 | One dropdown per step instead of separate buttons; the post itself keeps its current format | Every step works from the dropdown, closing a popup lets you pick the same choice again, and old buttons on open posts still work | 🟡 on beta, tested with the test bot 2026-12-16 (REQ-018, REQ-019). Not live. Wrong role: passes in the simulated test. Not tested: the Sunday step |
 | E3 | The split breakdown looks like a table (Components V2 card with SKU, sold, return, item), in its own message above the proof photos | Every row fits on one line on a desktop, SKUs are never cut, and the card survives the button cleanup | 🟡 on beta, tested in the test server 2026-12-16 (REQ-020, REQ-021). Not live. Not checked on a phone |
+| E4 | Splits never mix up people or leave items out (bugs already live; no past split has missing items or wrong quantities) | Refused: a half-finished typed split, someone else's numbers, rejected numbers sent again, and a proof that replaces one Ops is still checking | 🟡 on beta, simulated checks pass 2026-12-16. Not live |
 
 ## G. Dashboard to replace the LOGBOOK Sheet (approved)
 
@@ -81,7 +82,6 @@ Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order
 - Raise `LOCK_TIMEOUT_MS` in `Code.gs` from 30000 to 300000 as a backup (one line, then release a new version).
 - Automatic check that compares Supabase with the Sheet and repairs differences (two December losses were never explained).
 - Rotate the Sheet webhook secret (the production value is in the public `SETUP_GUIDE.md` and git history) and remove it from the guide.
-- Three older split bugs, already live (none of the 125 production splits has missing items or wrong quantities): an old "Upload Proof to Finish" button can save a half-finished split; two Sales users splitting the same request overwrite each other; after a rejection, the old proof button can send the rejected numbers again.
 - One live step message (delete the previous one when a new one is posted) and a forum tag per status.
 - Put the full database schema in the repo (one-time `pg_dump --schema-only`, no Docker) and remove the beta/production drift.
 - Testing setup: `node --test` for the split parser, Sunday mode and button routing; `npm run check:beta` to validate beta IDs; a written beta checklist.

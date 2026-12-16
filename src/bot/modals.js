@@ -4,6 +4,7 @@ const {
   TextInputStyle,
   LabelBuilder,
   FileUploadBuilder,
+  StringSelectMenuBuilder,
   ActionRowBuilder
 } = require('discord.js');
 
@@ -78,6 +79,48 @@ function sundayProofModal(submissionId, action) {
 }
 
 /**
+ * Split popup: Sales picks what was returned, everything else counts as sold. One option per
+ * possible amount, so an item with 3 pieces has "1 of 3", "2 of 3" and "3 of 3 returned".
+ * Returns null when the amounts don't fit (3 lists of 25, as a popup holds 5 fields and the
+ * proof needs 2); those requests use splitResolveModal.
+ */
+function splitPickModal(submissionId, items) {
+  // Count first: the form has no maximum quantity, and building millions of options crashes the bot.
+  const pieces = items.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+  if (pieces < 1 || pieces > 75) return null;
+
+  const options = items.flatMap((item, index) => {
+    const qty = Number(item.qty) || 0;
+    const name = item.item_name || item.sku;
+    return Array.from({ length: qty }, (_, i) => ({
+      value: `${index}:${i + 1}`,
+      label: (qty === 1 ? name : `${i + 1} of ${qty} returned: ${name}`).slice(0, 100),
+      description: String(item.sku).slice(0, 100),
+    }));
+  });
+
+  const lists = [];
+  for (let i = 0; i < options.length; i += 25) lists.push(options.slice(i, i + 25));
+
+  // Same custom ID and proof fields as the normal proof popup, plus the lists on top.
+  const modal = stage2ProofModal(submissionId, 'RESOLVED').setTitle('Split — pick what was returned');
+  return modal.spliceLabelComponents(0, 0, ...lists.map((list, n) =>
+    new LabelBuilder()
+      .setLabel(lists.length === 1 ? 'Returned items' : `Returned items (list ${n + 1} of ${lists.length})`)
+      .setDescription('Pick only what came back. Everything else counts as sold.')
+      .setStringSelectMenuComponent(
+        new StringSelectMenuBuilder()
+          .setCustomId(`returned_${n}`)
+          .setPlaceholder('Choose the returned items…')
+          .setRequired(lists.length === 1)
+          .setMinValues(lists.length === 1 ? 1 : 0)
+          .setMaxValues(list.length)
+          .addOptions(list)
+      )
+  ));
+}
+
+/**
  * Split modal — allows entering S/R/X values per SKU.
  * batchSkus is an array of up to 5 items.
  */
@@ -126,4 +169,4 @@ function opsNoteModal(submissionId, existingNote = '') {
   return modal;
 }
 
-module.exports = { stage2ProofModal, sundayProofModal, splitResolveModal, opsNoteModal };
+module.exports = { stage2ProofModal, sundayProofModal, splitPickModal, splitResolveModal, opsNoteModal };

@@ -167,6 +167,37 @@ async function handleSplitModal(interaction, customId, userName, date, time) {
   return interaction.editReply({ content: '✅ Split finalisation complete.' });
 }
 
+/**
+ * Reads the split popup (splitPickModal). Returns { entries } or { error }.
+ */
+function readPickedSplit(fields, items) {
+  const picked = [0, 1, 2]
+    .filter(n => fields.fields.has(`returned_${n}`))
+    .flatMap(n => fields.getStringSelectValues(`returned_${n}`) ?? []);
+  if (picked.length === 0) {
+    return { error: '⚠️ You didn\'t pick any returned items. If everything was sold, please choose **SOLD** instead.' };
+  }
+
+  const returned = new Map();
+  for (const value of picked) {
+    const [index, amount] = value.split(':').map(Number);
+    if (!items[index] || amount > Number(items[index].qty)) {
+      return { error: '⚠️ The items of this request have changed. Please choose **SPLIT** again.' };
+    }
+    if (returned.has(index)) {
+      return { error: `⚠️ You picked two different amounts for **${items[index].sku}**. Please choose **SPLIT** again and pick one amount per item.` };
+    }
+    returned.set(index, amount);
+  }
+
+  return {
+    entries: items.map((item, index) => {
+      const back = returned.get(index) ?? 0;
+      return { sku: item.sku, item_name: item.item_name || '', sold: (Number(item.qty) || 0) - back, returned: back };
+    }),
+  };
+}
+
 async function handleSalesProofModal(interaction, customId, userName, date, time) {
   const withoutPrefix = customId.replace('modal_s2_', '');
   const actionEnd = withoutPrefix.indexOf('_');
@@ -186,6 +217,10 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
       try { await interaction.message?.edit({ components: [] }); } catch (e) { }
       return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
     }
+    // Another person's proof is with Ops: replacing it now could get the wrong numbers confirmed.
+    if (threadRecord.status?.endsWith('_PENDING') && threadRecord.pending_by !== userName) {
+      return interaction.editReply({ content: `⚠️ **${threadRecord.pending_by}** already sent proof for this request. Please wait for Ops to check it.` });
+    }
   }
 
   const department = embed.fields.find(f => f.name === 'Department')?.value ?? '—';
@@ -199,11 +234,23 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
   let splitSummary = '';
   let finalResolutions = [];
   if (action === 'RESOLVED') {
-    const draft = await getResolutionDraft(submissionId);
-    // The draft is cleared once saved; on a retry, reuse the breakdown already stored.
-    finalResolutions = draft ? draft.entries : (threadRecord?.item_resolutions ?? []);
-    if (finalResolutions.length === 0) {
-      return interaction.editReply({ content: '⚠️ The split breakdown is missing. Please click **Split** again.' });
+    const items = (threadRecord?.items ?? []).filter(i => i.sku);
+    if (interaction.fields.fields.has('returned_0')) {
+      const { entries, error } = readPickedSplit(interaction.fields, items);
+      if (error) return interaction.editReply({ content: error });
+      finalResolutions = entries;
+    } else {
+      // Typed split (splitResolveModal), saved as a draft before this popup.
+      const draft = await getResolutionDraft(submissionId);
+      if (draft?.user_id && draft.user_id !== interaction.member.user.id) {
+        return interaction.editReply({ content: '⚠️ Someone else is splitting this request. Please choose **SPLIT** again to enter your own numbers.' });
+      }
+      // The draft is cleared once saved; on a retry, reuse the breakdown already stored. Not after a
+      // rejection: those are the numbers Ops refused.
+      finalResolutions = draft?.entries ?? (threadRecord?.status === 'RESOLVED_PENDING' ? threadRecord.item_resolutions : null) ?? [];
+      if (finalResolutions.length === 0 || finalResolutions.length !== items.length) {
+        return interaction.editReply({ content: '⚠️ The split is not complete. Please choose **SPLIT** again and fill in all items.' });
+      }
     }
     const totalSold = finalResolutions.reduce((sum, r) => sum + r.sold, 0);
     const totalRet = finalResolutions.reduce((sum, r) => sum + r.returned, 0);
