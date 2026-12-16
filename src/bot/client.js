@@ -14,8 +14,8 @@ client.once('clientReady', () => {
 
 client.on('interactionCreate', async (interaction) => {
   try {
-    if (interaction.isButton())      return handleButton(interaction);
-    if (interaction.isModalSubmit()) return handleModalSubmit(interaction);
+    if (interaction.isButton())      return await handleButton(interaction);
+    if (interaction.isModalSubmit()) return await handleModalSubmit(interaction);
   } catch (err) {
     console.error('Interaction error:', err);
     if (!interaction.replied && !interaction.deferred) {

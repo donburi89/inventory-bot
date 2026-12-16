@@ -13,3 +13,4 @@ scripts/test-admin-dm.js
 *.csv
 *.sql
 apps-script/
+!supabase/migrations/*.sql
