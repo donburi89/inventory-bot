@@ -22,15 +22,15 @@ Code is committed on `beta` (`35dfca6`). Nothing here is live until B9, except B
 
 | # | Goal | Done when | Status |
 |---|------|-----------|--------|
-| B1 | A failing button or popup never crashes the bot | Handlers are awaited in `client.js`; on beta, a forced Supabase error shows "An error occurred" and the bot keeps running | 🟡 code done, beta test pending |
-| B2 | Save to Supabase before editing Discord | A failed save leaves the buttons in place; after a final save, Discord updates still finish | 🟡 code done, beta test pending |
+| B1 | A failing button or popup never crashes the bot | Handlers are awaited in `client.js`; on beta, a forced Supabase error shows "An error occurred" and the bot keeps running | ✅ tested with the test bot 2026-12-16, not live yet |
+| B2 | Save to Supabase before editing Discord | A failed save leaves the buttons in place; after a final save, Discord updates still finish | ✅ tested with the test bot 2026-12-16, not live yet |
 | B3 | "Change Status" really resets the request | After a revert, `threads.status` is `PENDING` and the Sheet row says PENDING | ✅ live since 2026-12-16 10:56 AM Manila; checked in real Discord with REQ-3200 |
-| B4 | Proof messages never ping @everyone, roles or users | Writing `@everyone` in proof notes on beta sends no notification | 🟡 code done, beta test pending |
-| B5 | Proof notes can't break the 2000-char message limit | Notes are capped at 1000 chars; an over-long proof is refused before anything is saved | 🟡 code done, beta test pending |
+| B4 | Proof messages never ping @everyone, roles or users | Writing `@everyone` in proof notes on beta sends no notification | ✅ tested with the test bot 2026-12-16, not live yet |
+| B5 | Proof notes can't break the 2000-char message limit | Notes are capped at 1000 chars; an over-long proof is refused before anything is saved | ✅ tested with the test bot 2026-12-16, not live yet |
 | B6 | Beta runs can never use production settings | `npm run dev:beta` loads only `.env.beta` (tested: a key only in `.env` stays unset) | ✅ |
-| B7 | Finished requests are final | Clicking an old button on a CONFIRMED or CANCELLED request shows "already finalised" and changes nothing. Rule is in `supabase/migrations/20261216120000_finished_requests_are_final.sql` | 🟡 applied to the **beta** database and tested there. Production so far only refuses finished → PENDING (`20261216110000_keep_first_stage1.sql`) |
-| B8 | Confirm no longer reads and rewrites "who did stage 1" | Confirm functions don't touch `stage1_by` / `stage1_at` (the trigger owns them) | 🟡 code done, beta test pending |
-| B9 | All of B goes live | (1) `.env.beta` created, (2) the click-through in section F passes on beta, (3) `beta` merged into `main` and Railway deploy is SUCCESS, (4) **then** the B7 migration is applied to production, never before (3) | ⬜ |
+| B7 | Finished requests are final | Clicking an old button on a CONFIRMED or CANCELLED request shows "already finalised" and changes nothing. Rule is in `supabase/migrations/20261216120000_finished_requests_are_final.sql` | 🟡 tested with the test bot 2026-12-16 (REQ-014, REQ-017 on beta); not in production. Production so far only refuses finished → PENDING (`20261216110000_keep_first_stage1.sql`) |
+| B8 | Confirm no longer reads and rewrites "who did stage 1" | Confirm functions don't touch `stage1_by` / `stage1_at` (the trigger owns them) | ✅ tested with the test bot 2026-12-16, not live yet |
+| B9 | All of B goes live | (1) `.env.beta` created, (2) the click-through in section F passes on beta, (3) `beta` merged into `main` and Railway deploy is SUCCESS, (4) **then** the B7 migration is applied to production, never before (3) | 🟡 (1) and (2) done 2026-12-16; release waits for approval |
 
 ## C. Google Sheet sync (approved: "let's find a way to fix this")
 
@@ -78,6 +78,7 @@ Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order
 
 - Raise `LOCK_TIMEOUT_MS` in `Code.gs` from 30000 to 300000 as a backup (one line, then release a new version).
 - Automatic check that compares Supabase with the Sheet and repairs differences (two December losses were never explained).
+- Keep proof photos: the bot posts a link to Discord's temporary (`ephemeral-attachments`) copy, which Discord says it removes after a while. Posting the photos as real files would keep them. Not yet confirmed on an old request.
 - Rotate the Sheet webhook secret (the production value is in the public `SETUP_GUIDE.md` and git history) and remove it from the guide.
 - Redesign the forum posts with Components V2, and draw them from the database ("render from DB").
 - Put the full database schema in the repo (one-time `pg_dump --schema-only`, no Docker) and remove the beta/production drift.
@@ -95,13 +96,13 @@ Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order
 
 Run with `npm run dev:beta`; tick every row before merging to `main`.
 
-- [ ] Submit the form: thread created with the Pending tag; Sheet row PENDING
-- [ ] Ops: TRANSFERRED / TECH / TECHTIME / CANCELLED each update the post, the database and the Sheet
-- [ ] Sales clicking an Ops button gets a private "only Ops" reply, nothing changes
-- [ ] Change Status: post shows Stage 1 buttons, `threads.status` = PENDING
-- [ ] Sales SOLD with proof (notes containing `@everyone`): nobody is pinged; Confirm finalises it
-- [ ] Reject (Cancel on the proof): status REJECTED_BY_OPS, Sales buttons come back
-- [ ] Split with more than 5 items, then proof and Confirm: Sheet shows the SOLD/RETURNED rows
-- [ ] Click an old button on a finished request: "already finalised", nothing changes
-- [ ] Proof with very long notes and 5 photos: refused with "too long", nothing saved
-- [ ] Stop Supabase access (wrong key in `.env.beta`), click a button: error reply, bot still running
+- [x] Submit the form: thread created with the Pending tag; Sheet row PENDING
+- [x] Ops: TRANSFERRED / TECH / TECHTIME / CANCELLED each update the post, the database and the Sheet *(TRANSFERRED and TECH pressed on beta, CANCELLED on production; TECHTIME not pressed, same code as TECH)*
+- [ ] Sales clicking an Ops button gets a private "only Ops" reply, nothing changes *(not tested in Discord: the test account has both roles; passes in the simulated test)*
+- [x] Change Status: post shows Stage 1 buttons, `threads.status` = PENDING *(checked on production, REQ-3200)*
+- [x] Sales SOLD with proof (notes containing `@everyone`): nobody is pinged; Confirm finalises it
+- [x] Reject (Cancel on the proof): status REJECTED_BY_OPS, Sales buttons come back
+- [x] Split with more than 5 items, then proof and Confirm: Sheet shows the SOLD/RETURNED rows
+- [x] Click an old button on a finished request: "already finalised", nothing changes
+- [x] Proof with very long notes and 5 photos: refused with "too long", nothing saved
+- [x] Stop Supabase access (wrong key in `.env.beta`), click a button: error reply, bot still running *(tested as a save the database refuses: the bot replied and kept running)*
