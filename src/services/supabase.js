@@ -226,22 +226,8 @@ async function confirmPendingResolution(submissionId, confirmedBy) {
 
 // A database trigger on threads.status adds the rows (migration 20261216170000_title_updates.sql).
 
-async function getDueTitleUpdates() {
-  const { data, error } = await supabase
-    .from('title_updates')
-    .select('submission_id')
-    .lte('next_try_at', new Date().toISOString())
-    .order('next_try_at');
-  if (error) throw error;
-  return data.map(row => row.submission_id);
-}
-
-async function getTitleUpdate(submissionId) {
-  const { data, error } = await supabase
-    .from('title_updates')
-    .select('*')
-    .eq('submission_id', submissionId)
-    .maybeSingle();
+async function getTitleUpdates() {
+  const { data, error } = await supabase.from('title_updates').select('*').order('next_try_at');
   if (error) throw error;
   return data;
 }
@@ -276,8 +262,7 @@ module.exports = {
   clearResolutionDraft,
   setPendingResolution,
   confirmPendingResolution,
-  getDueTitleUpdates,
-  getTitleUpdate,
+  getTitleUpdates,
   deleteTitleUpdate,
   postponeTitleUpdate,
 };

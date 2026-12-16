@@ -27,7 +27,6 @@ const {
 } = require('../../services/supabase');
 const { client } = require('../discord-client');
 const { isSundayMode } = require('../sunday-mode');
-const { updateThreadTitle } = require('../thread-title');
 const { notifyAdmins } = require('../admin-notify');
 
 const {
@@ -84,8 +83,6 @@ async function handleStage1Ops(interaction, action, submissionId, embed) {
     return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
   }
 
-  updateThreadTitle(submissionId);
-
   if (isTerminal) {
     await announceInThread(interaction.message, updateCard({
       color: COLORS.grey, title: '🛑 CANCELLED', text: 'This request is closed.', by: userName,
@@ -133,8 +130,6 @@ async function handleStage2Ops(interaction, action, submissionId) {
   } catch (err) {
     console.error('Embed edit failed (request already saved as final):', err.message);
   }
-
-  updateThreadTitle(submissionId);
 
   await announceInThread(interaction.message, updateCard({
     color: COLORS.green, title: `✅ ${ACTION} confirmed`, text: 'This request is closed.', by: userName,
@@ -296,8 +291,6 @@ async function handleConfirm(interaction, action, submissionId) {
     } catch (err) {
       console.error('Embed edit failed (request already saved as final):', err.message);
     }
-
-    updateThreadTitle(submissionId);
 
     await announceInThread(interaction.message, updateCard({
       color: COLORS.green,

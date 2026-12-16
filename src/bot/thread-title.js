@@ -2,16 +2,13 @@
  * Thread titles and tags.
  *
  * Discord allows 2 renames per post every 10 minutes. The database adds a title_updates row whenever
- * a status changes, and the row goes away only once the title and tag are right. So a blocked rename
- * or a restart never loses one: startTitleJob picks up what is left.
+ * a status changes, and the row goes away only once the title and tag are right. syncTitles works
+ * through the rows after every interaction and at startup, and sets one timer if a title has to wait.
  */
 const { RateLimitError, DiscordAPIError } = require('discord.js');
 const { client } = require('./discord-client');
-const {
-  getThread, getDueTitleUpdates, getTitleUpdate, deleteTitleUpdate, postponeTitleUpdate,
-} = require('../services/supabase');
+const { getThread, getTitleUpdates, deleteTitleUpdate, postponeTitleUpdate } = require('../services/supabase');
 
-const JOB_INTERVAL_MS = 60 * 1000;
 const RETRY_DELAY_MS  = 10 * 60 * 1000;
 const UNKNOWN_CHANNEL = 10003; // Discord error code: the post was deleted
 
@@ -134,41 +131,43 @@ async function syncPost(record) {
   console.log(`✅ [${submissionId}] Title: "${title}"`);
 }
 
-async function renameThread(submissionId) {
-  const row = await getTitleUpdate(submissionId);
-  if (!row) return; // already done
+async function renameThread(row) {
   try {
-    await syncPost(await getThread(submissionId));
+    await syncPost(await getThread(row.submission_id));
     await deleteTitleUpdate(row);
   } catch (err) {
     if (err instanceof DiscordAPIError && err.code === UNKNOWN_CHANNEL) return deleteTitleUpdate(row);
     const delay = err instanceof RateLimitError ? err.retryAfter : RETRY_DELAY_MS;
-    console.warn(`⏰ [${submissionId}] Title waits ${Math.ceil(delay / 60000)} min:`, err.message || 'Discord rename limit');
+    console.warn(`⏰ [${row.submission_id}] Title waits ${Math.ceil(delay / 60000)} min:`, err.message || 'Discord rename limit');
     await postponeTitleUpdate(row, delay);
   }
 }
 
-/**
- * Brings the title and tag in line with the saved status. One post at a time, each reading the
- * current status, so an older one can never win.
- */
-let lastRename = Promise.resolve();
-function updateThreadTitle(submissionId) {
-  lastRename = lastRename
-    .then(() => renameThread(submissionId))
-    .catch(err => console.error(`Title update failed [${submissionId}]:`, err.message)); // the row stays, so the job tries again
-  return lastRename;
-}
-
-function startTitleJob() {
-  setTimeout(async () => {
-    try {
-      for (const submissionId of await getDueTitleUpdates()) await updateThreadTitle(submissionId);
-    } catch (err) {
-      console.error('Title job failed:', err.message);
+let timer;
+async function runTitleUpdates() {
+  let delay = RETRY_DELAY_MS; // if the database can't be reached
+  try {
+    const rows = await getTitleUpdates();
+    for (const row of rows) {
+      if (Date.parse(row.next_try_at) <= Date.now()) await renameThread(row);
     }
-    startTitleJob(); // only after this run is done, so runs never overlap
-  }, JOB_INTERVAL_MS);
+    const [next] = rows.length > 0 ? await getTitleUpdates() : [];
+    delay = next ? Math.max(Date.parse(next.next_try_at) - Date.now(), 1000) : null;
+  } catch (err) {
+    console.error('Title updates failed:', err.message);
+  }
+  clearTimeout(timer);
+  if (delay !== null) timer = setTimeout(syncTitles, delay);
 }
 
-module.exports = { buildThreadTitle, updateThreadTitle, tagsForStatus, startTitleJob };
+/**
+ * Brings the titles and tags of all listed posts in line with their saved status. One run at a time,
+ * reading the current status of each post, so an older status can never win.
+ */
+let lastRun = Promise.resolve();
+function syncTitles() {
+  lastRun = lastRun.then(runTitleUpdates);
+  return lastRun;
+}
+
+module.exports = { buildThreadTitle, tagsForStatus, syncTitles };

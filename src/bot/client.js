@@ -3,14 +3,14 @@ const { client }      = require('./discord-client');
 const { handleButton, handleModalSubmit } = require('./interactions');
 const { buildInitialEmbed, stage1OpsRow, stage1SundaySalesRow, opsNoteRow } = require('./messages');
 const { isSundayMode } = require('./sunday-mode');
-const { buildThreadTitle, tagsForStatus, startTitleJob } = require('./thread-title');
+const { buildThreadTitle, tagsForStatus, syncTitles } = require('./thread-title');
 const { getThread, saveThread } = require('../services/supabase');
 const { notifyAdmins } = require('./admin-notify');
 
 // FIX: 'ready' renamed to 'clientReady' in discord.js v15 — use the new name to silence the deprecation warning
 client.once('clientReady', () => {
   console.log(`✅ Discord bot ready as ${client.user.tag}`);
-  startTitleJob();
+  syncTitles();
 });
 
 client.on('interactionCreate', async (interaction) => {
@@ -41,6 +41,8 @@ client.on('interactionCreate', async (interaction) => {
       ? interaction.editReply({ content, components: [] })
       : interaction.reply({ content, flags: MessageFlags.Ephemeral });
     await reply.catch(() => {});
+  } finally {
+    syncTitles(); // also after an error: the status may already be saved
   }
 });
 
