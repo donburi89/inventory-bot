@@ -167,26 +167,6 @@ async function handleSplitModal(interaction, customId, userName, date, time) {
   return interaction.editReply({ content: '✅ Split finalisation complete.' });
 }
 
-/**
- * Reads the split popup (splitPickModal). Returns null if the items no longer match the request.
- */
-function readPickedSplit(fields, items) {
-  const picked = new Set(fields.getStringSelectValues('returned_items').map(Number));
-  if (picked.size === 0 || [...picked].some(index => !items[index])) return null;
-  const amount = pickedAmount(fields);
-
-  return items.map((item, index) => {
-    const qty = Number(item.qty) || 0;
-    const returned = !picked.has(index) ? 0 : amount === 'all' ? qty : Math.min(Number(amount), qty);
-    return { sku: item.sku, item_name: item.item_name || '', sold: qty - returned, returned };
-  });
-}
-
-// The amount is only asked when an item has more than one piece.
-function pickedAmount(fields) {
-  return fields.fields.has('returned_amount') ? fields.getStringSelectValues('returned_amount')[0] : 'all';
-}
-
 async function handleSalesProofModal(interaction, customId, userName, date, time) {
   const withoutPrefix = customId.replace('modal_s2_', '');
   const actionEnd = withoutPrefix.indexOf('_');
@@ -224,38 +204,15 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
   let finalResolutions = [];
   if (action === 'RESOLVED') {
     const items = (threadRecord?.items ?? []).filter(i => i.sku);
-    if (interaction.fields.fields.has('returned_items')) {
-      if (pickedAmount(interaction.fields) === 'different') {
-        const button = new ButtonBuilder()
-          .setCustomId(`continue_split_1_s2_${submissionId}`)
-          .setLabel('Enter the amounts')
-          .setStyle(ButtonStyle.Primary);
-        // The typed form starts with everything sold and can't remember this popup, so repeat the choices.
-        const picked = interaction.fields.getStringSelectValues('returned_items')
-          .filter(index => items[index]).map(index => `• ${items[index].qty}× ${items[index].sku}`).join('\n');
-        return interaction.editReply({
-          content: ('Nothing is saved yet. Every item in the next form starts as **sold**, so change the returned ones you picked:\n' +
-            `${picked}\n\nThen add your photos again.${notes ? ` Your note, to copy:\n> ${notes}` : ''}`).slice(0, 2000),
-          components: [new ActionRowBuilder().addComponents(button)],
-        });
-      }
-      const entries = readPickedSplit(interaction.fields, items);
-      if (!entries) {
-        return interaction.editReply({ content: '⚠️ The items of this request have changed. Please choose **SPLIT** again.' });
-      }
-      finalResolutions = entries;
-    } else {
-      // Typed split (splitResolveModal), saved as a draft before this popup.
-      const draft = await getResolutionDraft(submissionId);
-      if (draft?.user_id && draft.user_id !== interaction.member.user.id) {
-        return interaction.editReply({ content: '⚠️ Someone else is splitting this request. Please choose **SPLIT** again to enter your own numbers.' });
-      }
-      // The draft is cleared once saved; on a retry, reuse the breakdown already stored. Not after a
-      // rejection: those are the numbers Ops refused.
-      finalResolutions = draft?.entries ?? (threadRecord?.status === 'RESOLVED_PENDING' ? threadRecord.item_resolutions : null) ?? [];
-      if (finalResolutions.length === 0 || finalResolutions.length !== items.length) {
-        return interaction.editReply({ content: '⚠️ The split is not complete. Please choose **SPLIT** again and fill in all items.' });
-      }
+    const draft = await getResolutionDraft(submissionId);
+    if (draft?.user_id && draft.user_id !== interaction.member.user.id) {
+      return interaction.editReply({ content: '⚠️ Someone else is splitting this request. Please choose **SPLIT** again to enter your own numbers.' });
+    }
+    // The draft is cleared once saved; on a retry, reuse the breakdown already stored. Not after a
+    // rejection: those are the numbers Ops refused.
+    finalResolutions = draft?.entries ?? (threadRecord?.status === 'RESOLVED_PENDING' ? threadRecord.item_resolutions : null) ?? [];
+    if (finalResolutions.length === 0 || finalResolutions.length !== items.length) {
+      return interaction.editReply({ content: '⚠️ The split is not complete. Please choose **SPLIT** again and fill in all items.' });
     }
     const totalSold = finalResolutions.reduce((sum, r) => sum + r.sold, 0);
     const totalRet = finalResolutions.reduce((sum, r) => sum + r.returned, 0);

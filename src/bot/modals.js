@@ -4,7 +4,6 @@ const {
   TextInputStyle,
   LabelBuilder,
   FileUploadBuilder,
-  StringSelectMenuBuilder,
   ActionRowBuilder
 } = require('discord.js');
 
@@ -79,55 +78,6 @@ function sundayProofModal(submissionId, action) {
 }
 
 /**
- * Split popup: Sales picks the returned items, then how many of each. Everything else counts as sold.
- * One number for all items fits 120 of the first 125 splits; "Different amounts" opens the typed
- * split (splitResolveModal). Returns null when the items don't fit in one Discord list.
- */
-function splitPickModal(submissionId, items) {
-  if (items.length > 25) return null;
-  const maxQty = Math.max(...items.map(item => Number(item.qty) || 0));
-
-  const fields = [
-    new LabelBuilder()
-      .setLabel('What was returned?')
-      .setDescription('Pick only the items that came back. Everything else counts as sold.')
-      .setStringSelectMenuComponent(
-        new StringSelectMenuBuilder()
-          .setCustomId('returned_items')
-          .setPlaceholder('Choose items…')
-          .setMaxValues(items.length)
-          .addOptions(items.map((item, index) => ({
-            value: String(index),
-            label: `${item.qty}× ${item.item_name || item.sku}`.slice(0, 100),
-            description: String(item.sku).slice(0, 100),
-          })))
-      ),
-  ];
-
-  // No default on purpose: a split is final once Ops confirms, so the amount must be a choice.
-  if (maxQty > 1) {
-    const amounts = Array.from({ length: Math.min(maxQty - 1, 23) }, (_, i) => i + 1);
-    fields.push(new LabelBuilder()
-      .setLabel('How many of each?')
-      .setStringSelectMenuComponent(
-        new StringSelectMenuBuilder()
-          .setCustomId('returned_amount')
-          .setPlaceholder('Choose a number…')
-          .addOptions(
-            { value: 'all', label: 'All pieces' },
-            ...amounts.map(n => ({ value: String(n), label: `${n} of each`, ...(n > 1 && { description: 'Or all of an item that has fewer' }) })),
-            { value: 'different', label: 'Different amounts', description: 'You enter the numbers for each item next' },
-          )
-      ));
-  }
-
-  // Same custom ID and proof fields as the normal proof popup, plus these on top.
-  return stage2ProofModal(submissionId, 'RESOLVED')
-    .setTitle('Split')
-    .spliceLabelComponents(0, 0, ...fields);
-}
-
-/**
  * Split modal — allows entering S/R/X values per SKU.
  * batchSkus is an array of up to 5 items.
  */
@@ -176,4 +126,4 @@ function opsNoteModal(submissionId, existingNote = '') {
   return modal;
 }
 
-module.exports = { stage2ProofModal, sundayProofModal, splitPickModal, splitResolveModal, opsNoteModal };
+module.exports = { stage2ProofModal, sundayProofModal, splitResolveModal, opsNoteModal };

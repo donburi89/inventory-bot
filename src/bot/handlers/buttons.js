@@ -8,7 +8,7 @@ const {
   stage1SundaySalesRow,
   opsNoteRow,
 } = require('../messages');
-const { stage2ProofModal, sundayProofModal, splitPickModal, splitResolveModal, opsNoteModal } = require('../modals');
+const { stage2ProofModal, sundayProofModal, splitResolveModal, opsNoteModal } = require('../modals');
 const {
   updateThreadStatus,
   setPendingAction,
@@ -162,9 +162,6 @@ async function handleSplitInitiate(interaction, stage, submissionId) {
 
   const skus = record.items.filter(i => i.sku);
   if (skus.length === 0) return interaction.reply({ content: '⚠️ No valid SKUs found to split.', flags: MessageFlags.Ephemeral });
-
-  const pickModal = stage === 's2' ? splitPickModal(submissionId, skus) : null;
-  if (pickModal) return interaction.showModal(pickModal);
 
   const batchIndex = 1;
   const batchTotal = Math.ceil(skus.length / 5);
