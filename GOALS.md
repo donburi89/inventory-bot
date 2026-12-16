@@ -71,6 +71,7 @@ above each cell. On 9,200 rows, adding a request took an estimated 2 minutes; me
 | E8 | The staff guides describe the dropdowns and cards | `Logbook_Discord_Guidelines.md`, `EMERGENCY_GUIDE.md` and both HTML guides match the bot | 🟡 updated on beta 2026-12-16; share them with staff after the release |
 | E9 | New secret between Supabase and the LOGBOOK script | The old value was public in `SETUP_GUIDE.md`. The new one is made by the database and stored in its Vault (`sheet_webhook_secret`). Done when it is in Script Properties (`WEBHOOK_SECRET`) and in the production webhook, a changed request reaches the Sheet, and the old value is refused | 🟡 prepared 2026-12-16, switch planned for the evening release |
 | E10 | The request card at the top is a wide card with separators and lined-up columns | Always drawn from the database; older posts switch to it at their next step; the cleanup can never delete it | 🟡 on beta, clicked through by hand in Discord 2026-12-16 (REQ-044), older post converted (REQ-022). Not live. Not checked on a phone |
+| E11 | Ops can add a note after a request is closed | The last card of a confirmed or cancelled request has an Add Ops Note button; the status stays final and the note reaches the Sheet | 🟡 on beta, full runs pass 2026-12-16 (REQ-046 to REQ-048). Not live |
 
 ## G. Dashboard to replace the LOGBOOK Sheet (approved)
 

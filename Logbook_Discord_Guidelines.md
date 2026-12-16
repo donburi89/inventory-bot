@@ -39,7 +39,7 @@ Permissions are strictly enforced based on department.
 *   ✅ Green: confirmed and closed
 *   🛑 Grey: cancelled, and Ops notes
 
-> **Final means final.** Once a request is confirmed or cancelled, it can't be reopened. Choices marked "Final, can't be undone" close the request right away.
+> **Final means final.** Once a request is confirmed or cancelled, it can't be reopened. Operations can still add a note with **Add Ops Note** on the last card, for example why it was cancelled. Choices marked "Final, can't be undone" close the request right away.
 
 > **Post titles can be up to 10 minutes late.** Discord limits how often a title can change. The top card is always up to date.
 

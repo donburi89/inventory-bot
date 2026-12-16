@@ -88,6 +88,7 @@ async function handleStage1Ops(interaction, action, submissionId) {
   if (isTerminal) {
     await announceInThread(interaction.message, updateCard({
       color: COLORS.grey, title: '🛑 CANCELLED', text: 'This request is closed.', by: userName,
+      rows: [opsNoteRow(submissionId)], // Ops often explain afterwards why it was cancelled
     }));
   } else {
     const isSalesRequest = String(record.department || '').trim().toLowerCase() === 'sales';
@@ -132,11 +133,12 @@ async function handleStage2Ops(interaction, action, submissionId) {
     console.error('Request card edit failed (request already saved as final):', err.message);
   }
 
-  await announceInThread(interaction.message, updateCard({
+  const card = await announceInThread(interaction.message, updateCard({
     color: COLORS.green, title: `✅ ${ACTION} confirmed`, text: 'This request is closed.', by: userName,
+    rows: [opsNoteRow(submissionId)],
   }));
 
-  await cleanThreadButtons(starterMsg.channel);
+  await cleanThreadButtons(starterMsg.channel, card);
   return interaction.deleteReply();
 }
 
@@ -290,14 +292,15 @@ async function handleConfirm(interaction, action, submissionId) {
       console.error('Request card edit failed (request already saved as final):', err.message);
     }
 
-    await announceInThread(interaction.message, updateCard({
+    const card = await announceInThread(interaction.message, updateCard({
       color: COLORS.green,
       title: `✅ ${confirmedStatus === 'RESOLVED' ? 'Split' : confirmedStatus} confirmed`,
       text: `Proof sent by **${escapeMarkdown(originalSubmitter)}**. This request is closed.`,
       by: userName,
+      rows: [opsNoteRow(submissionId)],
     }));
 
-    await cleanThreadButtons(starterMsg.channel);
+    await cleanThreadButtons(starterMsg.channel, card);
     return interaction.deleteReply();
   }
 
