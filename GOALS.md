@@ -78,7 +78,6 @@ Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order
 
 - Raise `LOCK_TIMEOUT_MS` in `Code.gs` from 30000 to 300000 as a backup (one line, then release a new version).
 - Automatic check that compares Supabase with the Sheet and repairs differences (two December losses were never explained).
-- Keep proof photos: the bot posts a link to Discord's temporary (`ephemeral-attachments`) copy, which Discord says it removes after a while. Posting the photos as real files would keep them. Not yet confirmed on an old request.
 - Rotate the Sheet webhook secret (the production value is in the public `SETUP_GUIDE.md` and git history) and remove it from the guide.
 - Redesign the forum posts with Components V2, and draw them from the database ("render from DB").
 - Put the full database schema in the repo (one-time `pg_dump --schema-only`, no Docker) and remove the beta/production drift.
