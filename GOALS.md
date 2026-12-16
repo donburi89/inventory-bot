@@ -47,8 +47,8 @@ above each cell. On 9,200 rows, adding a request took an estimated 2 minutes; me
 | C2 | Fixed script runs on the beta Sheet | Beta script has `WEBHOOK_SECRET` in Script Properties, new code released with **Manage deployments → New version**, and a request clicked to TECH within seconds of creation shows TECH in "LOGBOOK - BETA BRANCH" | ✅ version 5, 2026-12-16: ops note, create-then-TECH, and status-before-rows (`{"created":1}`) all correct; test data removed |
 | C3 | Fixed script runs on the production Sheet | Same as C2 on "LOGBOOK - IN PRODUCTION", with production's own secret; deployment URL unchanged | ✅ released 2026-12-16 ~7:25 AM Manila; Drive copy confirmed to be the new code. First real replies still to be checked (C4) |
 | C5 | Adding a request is fast again | Shading rule replaced with `=ISODD(VALUE(RIGHT($A3,1)))`; new requests take seconds, not minutes | ✅ 2026-12-16: 51 adds took 3-8 s each |
-| C6 | Sheet repaired from Supabase | A full comparison shows only requests staff must confirm | 🟡 2026-12-16: 51 missing added, 21 statuses corrected, 2 splits broken down (REQ-2100, REQ-2104); 21 wait for staff. Undo copy: tab "LOGBOOK backup 2026-12-16" |
-| C4 | No new missed updates | For a week after C3, Sheet statuses match `threads.status` for every new request | ⬜ |
+| C6 | Sheet repaired from Supabase | A full comparison shows only requests staff must confirm | ✅ 2026-12-16 12:05 PM: all 3,203 requests match Supabase (items, quantities, statuses), including the 21 that staff confirmed. Undo copy: tab "LOGBOOK backup 2026-12-16" |
+| C4 | No new missed updates | For a week after C3, Sheet statuses match `threads.status` for every new request | 🟡 counting from 2026-12-16, when everything matched. Ops used to switch TECH → TECHTIME → TECH to make a status show in the Sheet; that should no longer be needed |
 
 ## D. Ways of working (approved)
 

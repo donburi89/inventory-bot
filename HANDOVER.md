@@ -142,7 +142,7 @@ order by t.id, x.line_no, x.status;
 
 `submission_id` + `line_no` + `status` is unique, so use it as the row key.
 
-Compared with the live Sheet, up to REQ-3193:
+Compared with the live Sheet on the morning of 2026-12-16, up to REQ-3193 (the 21 differences were fixed later that day):
 
 | | Supabase | Sheet |
 |---|---|---|
@@ -236,8 +236,8 @@ The dashboard went live for `admin` and `operations` only.
 
 Details and checks are in [GOALS.md](GOALS.md).
 
-- **The bot fixes and the rule that locks finished requests are live** since 2026-12-16. To correct a finished request by hand, follow the note at the top of `supabase/migrations/20261216120000_finished_requests_are_final.sql`. REQ-2074 and REQ-3145 may still show TECH from an older bug.
-- **21 requests wait for Operations.** Their answers may change Supabase, the Sheet or both.
+- **The bot fixes and the rule that locks finished requests are live** since 2026-12-16. To correct a finished request by hand, follow the note at the top of `supabase/migrations/20261216120000_finished_requests_are_final.sql`.
+- **The 21 open requests are settled.** Operations answered on 2026-12-16, Supabase was right every time, and the Sheet now matches it for all 3,203 requests.
 - **The Sheet sync** had its main cause of lost updates fixed on 2026-12-16. Still to prove: a week with none missed. Two earlier losses are unexplained. Never add a LOGBOOK formula or formatting rule that reads a whole column for every row: that was the cause.
 
 Ways of working here: no pull requests (work on `beta`, merge to `main` locally), no Docker, test database changes on beta first,
