@@ -113,7 +113,7 @@ A **split** is one request where part was sold and part returned.
 Rules the business relies on:
 - A Sales item is SOLD only after Ops confirms. Until then it is SOLD_PENDING.
 - For other departments, Ops can mark an item sold directly, without the waiting step.
-- Finished requests (`CONFIRMED:*`, `CANCELLED`) are never reopened. The production database so far only blocks going back to PENDING.
+- Finished requests (`CONFIRMED:*`, `CANCELLED`) are never reopened. The production database enforces this.
 
 ### The query that rebuilds the LOGBOOK
 
@@ -236,8 +236,7 @@ The dashboard went live for `admin` and `operations` only.
 
 Details and checks are in [GOALS.md](GOALS.md).
 
-- **Bot fixes are on `beta`, not live.** They need a click-through with the test bot, then a merge to `main`. The "Change Status" fix was released early, on 2026-12-16. REQ-2074 and REQ-3145 may still show TECH from before it.
-- **The rule that locks finished requests** (`supabase/migrations/`) is only in the beta database. It goes to production *after* the bot fixes, never before. Until then, don't run `supabase db push` on production: it would apply this rule too. Run dashboard SQL on its own in the SQL editor.
+- **The bot fixes and the rule that locks finished requests are live** since 2026-12-16. To correct a finished request by hand, follow the note at the top of `supabase/migrations/20261216120000_finished_requests_are_final.sql`. REQ-2074 and REQ-3145 may still show TECH from an older bug.
 - **21 requests wait for Operations.** Their answers may change Supabase, the Sheet or both.
 - **The Sheet sync** had its main cause of lost updates fixed on 2026-12-16. Still to prove: a week with none missed. Two earlier losses are unexplained. Never add a LOGBOOK formula or formatting rule that reads a whole column for every row: that was the cause.
 
