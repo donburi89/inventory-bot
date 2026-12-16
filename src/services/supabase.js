@@ -222,6 +222,44 @@ async function confirmPendingResolution(submissionId, confirmedBy) {
 
 // ─── Logbook Manager Helpers ──────────────────────────────────────────────────
 
+// ─── Titles that still need a rename ──────────────────────────────────────────
+
+// A database trigger on threads.status adds the rows (migration 20261216170000_title_updates.sql).
+
+async function getDueTitleUpdates() {
+  const { data, error } = await supabase
+    .from('title_updates')
+    .select('submission_id')
+    .lte('next_try_at', new Date().toISOString())
+    .order('next_try_at');
+  if (error) throw error;
+  return data.map(row => row.submission_id);
+}
+
+async function getTitleUpdate(submissionId) {
+  const { data, error } = await supabase
+    .from('title_updates')
+    .select('*')
+    .eq('submission_id', submissionId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+// Both leave the row alone if a newer status change has touched it since it was read.
+async function deleteTitleUpdate({ submission_id, next_try_at }) {
+  const { error } = await supabase.from('title_updates').delete().match({ submission_id, next_try_at });
+  if (error) throw error;
+}
+
+async function postponeTitleUpdate({ submission_id, next_try_at }, delayMs) {
+  const { error } = await supabase
+    .from('title_updates')
+    .update({ next_try_at: new Date(Date.now() + delayMs).toISOString() })
+    .match({ submission_id, next_try_at });
+  if (error) throw error;
+}
+
 module.exports = {
   getNextRequestId,
   getThread,
@@ -237,5 +275,9 @@ module.exports = {
   getResolutionDraft,
   clearResolutionDraft,
   setPendingResolution,
-  confirmPendingResolution
+  confirmPendingResolution,
+  getDueTitleUpdates,
+  getTitleUpdate,
+  deleteTitleUpdate,
+  postponeTitleUpdate,
 };

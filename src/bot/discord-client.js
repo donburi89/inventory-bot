@@ -15,6 +15,12 @@ const client = new Client({
     GatewayIntentBits.MessageContent,
     GatewayIntentBits.GuildMembers,
   ],
+  rest: {
+    // Discord allows 2 renames per post every 10 minutes. Fail right away instead of waiting in
+    // memory: thread-title.js tries again later.
+    rejectOnRateLimit: ({ method, route, retryAfter }) =>
+      method.toUpperCase() === 'PATCH' && route === '/channels/:id' && retryAfter > 30_000,
+  },
 });
 
 module.exports = { client };

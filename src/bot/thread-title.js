@@ -1,21 +1,19 @@
 /**
- * Thread title helpers with retry queue.
+ * Thread titles and tags.
  *
- * Discord rate-limits thread renames to ~2 per 10 minutes per thread.
- * If a rename times out (rate-limited), we schedule a retry 10 minutes later.
- * If a new status comes in while a retry is pending, the new status replaces
- * the queued one — we always sync to the latest status, never an outdated one.
+ * Discord allows 2 renames per post every 10 minutes. The database adds a title_updates row whenever
+ * a status changes, and the row goes away only once the title and tag are right. So a blocked rename
+ * or a restart never loses one: startTitleJob picks up what is left.
  */
-const { client }    = require('./discord-client');
-const { getThread } = require('../services/supabase');
+const { RateLimitError, DiscordAPIError } = require('discord.js');
+const { client } = require('./discord-client');
+const {
+  getThread, getDueTitleUpdates, getTitleUpdate, deleteTitleUpdate, postponeTitleUpdate,
+} = require('../services/supabase');
 
-const RENAME_TIMEOUT_MS = 5000;          // How long to wait before considering a rename stuck
-const RETRY_DELAY_MS    = 10 * 60 * 1000; // 10 minutes — matches Discord's cooldown
-const MAX_ATTEMPTS      = 3;              // Up to 3 tries (i.e. up to ~30 min total before giving up)
-
-// In-memory map: submissionId → { timeout, status, attempt }
-// One pending retry per submission max.
-const pendingRetries = new Map();
+const JOB_INTERVAL_MS = 60 * 1000;
+const RETRY_DELAY_MS  = 10 * 60 * 1000;
+const UNKNOWN_CHANNEL = 10003; // Discord error code: the post was deleted
 
 function isClosedStatus(status) {
   return String(status).startsWith('CONFIRMED:') || String(status) === 'CANCELLED';
@@ -85,7 +83,7 @@ function allConfiguredTagIds() {
   return TAG_ENV_KEYS.map(k => process.env[k]).filter(Boolean);
 }
 
-async function applyTagsForStatus(thread, status, submissionId) {
+async function applyTagsForStatus(thread, status) {
   const desired = tagsForStatus(status);
   if (desired.length === 0) return; // tag not configured — skip silently
 
@@ -99,126 +97,78 @@ async function applyTagsForStatus(thread, status, submissionId) {
   const same = current.length === final.length && final.every(t => current.includes(t));
   if (same) return;
 
-  try {
-    await thread.setAppliedTags(final);
-    console.log(`🏷️  [${submissionId}] Applied tag for status: ${status}`);
-  } catch (err) {
-    console.error(`❌ [${submissionId}] Tag update failed:`, err.message || err);
-  }
+  await thread.setAppliedTags(final);
 }
 
-function withTimeout(promise, ms, label) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error(`Timeout after ${ms}ms: ${label}`)), ms)
-    ),
-  ]);
+// The proof steps don't change the title: it keeps showing TRANSFERRED until Ops confirms.
+function titleStatus(status) {
+  return status.endsWith('_PENDING') || status === 'REJECTED_BY_OPS' || status === 'TRANSFERRED_SUNDAY'
+    ? 'TRANSFERRED'
+    : status;
 }
 
-/**
- * Schedules a retry for a failed rename.
- * If a retry is already pending for this submission, cancel it and replace with the latest status.
- */
-function scheduleRetry(submissionId, newStatus, attempt) {
-  // Cancel any existing retry for this submission — we always sync to the latest status
-  const existing = pendingRetries.get(submissionId);
-  if (existing) {
-    clearTimeout(existing.timeout);
-    console.log(`♻️  [${submissionId}] Replacing pending retry with new status: ${newStatus}`);
-  }
-
-  if (attempt >= MAX_ATTEMPTS) {
-    console.warn(`🛑 [${submissionId}] Max retry attempts reached (${MAX_ATTEMPTS}). Giving up on title update.`);
-    pendingRetries.delete(submissionId);
-    return;
-  }
-
-  const minutesLater = RETRY_DELAY_MS / 60000;
-  console.log(`⏰ [${submissionId}] Retry #${attempt + 1} scheduled in ${minutesLater} minutes for status: ${newStatus}`);
-
-  const timeout = setTimeout(() => {
-    pendingRetries.delete(submissionId);
-    console.log(`🔁 [${submissionId}] Executing scheduled retry #${attempt + 1}`);
-    updateThreadTitle(submissionId, newStatus, attempt + 1);
-  }, RETRY_DELAY_MS);
-
-  pendingRetries.set(submissionId, { timeout, status: newStatus, attempt });
-}
-
-/**
- * Updates the Discord thread title.
- * If rate-limited, schedules a retry in 10 minutes.
- *
- * @param {string} submissionId
- * @param {string} newStatus
- * @param {number} attempt - retry counter (0 for first call, increments on each retry)
- */
-async function updateThreadTitle(submissionId, newStatus, attempt = 0) {
-  const attemptLabel = attempt > 0 ? ` (retry ${attempt})` : '';
-  console.log(`🔄 [${submissionId}]${attemptLabel} Attempting title update to status: ${newStatus}`);
-
-  try {
-    const record = await getThread(submissionId);
-    if (!record || !record.thread_id) {
-      console.warn(`⚠️  [${submissionId}] No thread record / thread_id`);
-      return;
-    }
-
-    const thread = await client.channels.fetch(record.thread_id);
-    if (!thread) return;
-
-    const createdAt = record.created_at ? new Date(record.created_at) : new Date();
-    const datePart  = createdAt.toLocaleDateString('en-US', {
+async function syncPost(record) {
+  const { submission_id: submissionId, department } = record;
+  const thread = await client.channels.fetch(record.thread_id);
+  const status = titleStatus(record.status);
+  const title  = buildThreadTitle({
+    status,
+    name: record.submitter_name || 'Unknown',
+    department,
+    date: new Date(record.created_at).toLocaleDateString('en-US', {
       year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Manila',
-    });
+    }),
+    submissionId,
+  });
 
-    const newTitle = buildThreadTitle({
-      status:       newStatus,
-      name:         record.submitter_name || 'Unknown',
-      department:   record.department,
-      date:         datePart,
-      submissionId,
-    });
+  const wasArchived = thread.archived; // a closed post can't be edited
+  if (wasArchived) await thread.setArchived(false);
+  try {
+    // Tags don't share the rename limit, so they are right even while the title has to wait.
+    const tagError = await applyTagsForStatus(thread, status).catch(err => err);
+    if (thread.name !== title) await thread.setName(title);
+    if (tagError) throw tagError;
+  } finally {
+    if (wasArchived) await thread.setArchived(true);
+  }
+  console.log(`✅ [${submissionId}] Title: "${title}"`);
+}
 
-    // Tags are independent of the title rename rate limit — apply them eagerly
-    // so filters stay accurate even if the title rename is rate-limited.
-    await applyTagsForStatus(thread, newStatus, submissionId);
-
-    if (thread.name === newTitle) {
-      console.log(`↪️  [${submissionId}] Title already correct, skipping`);
-      // If a retry was queued for this submission, cancel it — title is in sync
-      const existing = pendingRetries.get(submissionId);
-      if (existing) {
-        clearTimeout(existing.timeout);
-        pendingRetries.delete(submissionId);
-        console.log(`✓  [${submissionId}] Cancelled pending retry — title already correct`);
-      }
-      return;
-    }
-
-    console.log(`📝 [${submissionId}] Renaming to: "${newTitle}"`);
-
-    await withTimeout(thread.setName(newTitle), RENAME_TIMEOUT_MS, `setName for ${submissionId}`);
-
-    console.log(`✅ [${submissionId}] Title updated successfully${attemptLabel}`);
-
-    // Success — clear any pending retry (shouldn't be one but defensive)
-    const existing = pendingRetries.get(submissionId);
-    if (existing) {
-      clearTimeout(existing.timeout);
-      pendingRetries.delete(submissionId);
-    }
-
+async function renameThread(submissionId) {
+  const row = await getTitleUpdate(submissionId);
+  if (!row) return; // already done
+  try {
+    await syncPost(await getThread(submissionId));
+    await deleteTitleUpdate(row);
   } catch (err) {
-    if (err.message?.includes('Timeout')) {
-      console.warn(`⏱️  [${submissionId}] Rename timed out — likely rate-limited by Discord.`);
-      scheduleRetry(submissionId, newStatus, attempt);
-    } else {
-      console.error(`❌ [${submissionId}] Title update failed:`, err.message || err);
-      // Other errors (auth, missing thread, etc.) are non-recoverable — don't retry
-    }
+    if (err instanceof DiscordAPIError && err.code === UNKNOWN_CHANNEL) return deleteTitleUpdate(row);
+    const delay = err instanceof RateLimitError ? err.retryAfter : RETRY_DELAY_MS;
+    console.warn(`⏰ [${submissionId}] Title waits ${Math.ceil(delay / 60000)} min:`, err.message || 'Discord rename limit');
+    await postponeTitleUpdate(row, delay);
   }
 }
 
-module.exports = { buildThreadTitle, updateThreadTitle, tagsForStatus };
+/**
+ * Brings the title and tag in line with the saved status. One post at a time, each reading the
+ * current status, so an older one can never win.
+ */
+let lastRename = Promise.resolve();
+function updateThreadTitle(submissionId) {
+  lastRename = lastRename
+    .then(() => renameThread(submissionId))
+    .catch(err => console.error(`Title update failed [${submissionId}]:`, err.message)); // the row stays, so the job tries again
+  return lastRename;
+}
+
+function startTitleJob() {
+  setTimeout(async () => {
+    try {
+      for (const submissionId of await getDueTitleUpdates()) await updateThreadTitle(submissionId);
+    } catch (err) {
+      console.error('Title job failed:', err.message);
+    }
+    startTitleJob(); // only after this run is done, so runs never overlap
+  }, JOB_INTERVAL_MS);
+}
+
+module.exports = { buildThreadTitle, updateThreadTitle, tagsForStatus, startTitleJob };

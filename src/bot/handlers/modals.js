@@ -163,7 +163,7 @@ async function handleSplitModal(interaction, customId, userName, date, time) {
   await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
   await setPendingResolution(submissionId, finalResolutions, userName);
   await confirmPendingResolution(submissionId, userName);
-  updateThreadTitle(submissionId, `CONFIRMED:RESOLVED`).catch(e => console.error('Title update failed:', e));
+  updateThreadTitle(submissionId);
 
   await announceInThread(starterMsg, updateCard({
     color: COLORS.green, title: '✅ Split confirmed', text: 'This request is closed.', by: userName,
@@ -344,7 +344,7 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
       return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
     }
 
-    updateThreadTitle(submissionId, 'TRANSFERRED').catch(e => console.error('Title update failed:', e));
+    updateThreadTitle(submissionId);
 
     await cleanThreadButtons(starterMsg.channel);
 
