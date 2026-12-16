@@ -18,6 +18,8 @@ const isAlreadyFinal = (err) => String(err?.message).includes('ALREADY_FINAL');
 
 client.on('interactionCreate', async (interaction) => {
   try {
+    // After a restart, or some hours in the archive, discord.js doesn't know the post: message.channel would be null.
+    if (!interaction.channel) await client.channels.fetch(interaction.channelId);
     // await so a failing handler lands in the catch below instead of crashing the process
     if (interaction.isButton())      return await handleButton(interaction);
     if (interaction.isStringSelectMenu()) {
