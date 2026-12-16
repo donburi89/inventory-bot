@@ -224,7 +224,7 @@ DISCORD_TAG_DONE_ID=...</code></pre>
     <pre><code>var SECRET = 'REPLACE_WITH_YOUR_SECRET';</code></pre>
   </li>
   <li>Replace with any random string. Example:
-    <pre><code>var SECRET = 'inventoryBotBeta2026_xK9pQ';</code></pre>
+    <pre><code>var SECRET = 'YOUR_LONG_RANDOM_SECRET';</code></pre>
   </li>
   <li>Save (Ctrl+S). Remember this string — you'll paste it in three places: here, <code>.env.beta</code>, and the Supabase webhook URL (step 4).</li>
 </ol>
@@ -247,7 +247,7 @@ DISCORD_TAG_DONE_ID=...</code></pre>
 
 <h3>3e. Paste both into <code>.env.beta</code></h3>
 <pre><code>APPS_SCRIPT_URL=https://script.google.com/macros/s/XXX.../exec
-APPS_SCRIPT_SECRET=inventoryBotBeta2026_xK9pQ</code></pre>
+APPS_SCRIPT_SECRET=YOUR_LONG_RANDOM_SECRET</code></pre>
 
 <div class="panel warn">
   <strong>Every time you edit <code>Code.gs</code></strong> you must create a <strong>New Deployment</strong> (not just Save). "Manage deployments" doesn't pick up code changes. New deployments get new URLs — update <code>.env.beta</code> and the Supabase webhook URL accordingly.

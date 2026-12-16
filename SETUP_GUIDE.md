@@ -251,7 +251,7 @@ This is where all submission logs get recorded automatically.
    var SECRET = 'REPLACE_WITH_YOUR_SECRET';
    ```
 2. Replace `REPLACE_WITH_YOUR_SECRET` with any random string you make up.
-   For example: `var SECRET = 'myInventoryBot2024xZ';`
+   For example: `var SECRET = 'YOUR_LONG_RANDOM_SECRET';`
 3. Write down or remember that string — you'll need it for `.env`
 
 ### 6D. Save and Deploy
@@ -277,7 +277,7 @@ This is where all submission logs get recorded automatically.
 Paste both values into your `.env` file:
 ```
 APPS_SCRIPT_URL=https://script.google.com/macros/s/ABCDEF.../exec
-APPS_SCRIPT_SECRET=myInventoryBot2024xZ
+APPS_SCRIPT_SECRET=YOUR_LONG_RANDOM_SECRET
 ```
 (Use your actual URL and the secret string you chose in step 6C)
 
@@ -297,7 +297,7 @@ DISCORD_SALES_ROLE_ID=333444555666777888
 SUPABASE_URL=https://abcdefghijk.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 APPS_SCRIPT_URL=https://script.google.com/macros/s/ABC.../exec
-APPS_SCRIPT_SECRET=myInventoryBot2024xZ
+APPS_SCRIPT_SECRET=YOUR_LONG_RANDOM_SECRET
 PORT=3000
 ```
 
