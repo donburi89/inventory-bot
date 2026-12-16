@@ -168,34 +168,23 @@ async function handleSplitModal(interaction, customId, userName, date, time) {
 }
 
 /**
- * Reads the split popup (splitPickModal). Returns { entries } or { error }.
+ * Reads the split popup (splitPickModal). Returns null if the items no longer match the request.
  */
 function readPickedSplit(fields, items) {
-  const picked = [0, 1, 2]
-    .filter(n => fields.fields.has(`returned_${n}`))
-    .flatMap(n => fields.getStringSelectValues(`returned_${n}`) ?? []);
-  if (picked.length === 0) {
-    return { error: '⚠️ You didn\'t pick any returned items. If everything was sold, please choose **SOLD** instead.' };
-  }
+  const picked = new Set(fields.getStringSelectValues('returned_items').map(Number));
+  if (picked.size === 0 || [...picked].some(index => !items[index])) return null;
+  const amount = pickedAmount(fields);
 
-  const returned = new Map();
-  for (const value of picked) {
-    const [index, amount] = value.split(':').map(Number);
-    if (!items[index] || amount > Number(items[index].qty)) {
-      return { error: '⚠️ The items of this request have changed. Please choose **SPLIT** again.' };
-    }
-    if (returned.has(index)) {
-      return { error: `⚠️ You picked two different amounts for **${items[index].sku}**. Please choose **SPLIT** again and pick one amount per item.` };
-    }
-    returned.set(index, amount);
-  }
+  return items.map((item, index) => {
+    const qty = Number(item.qty) || 0;
+    const returned = !picked.has(index) ? 0 : amount === 'all' ? qty : Math.min(Number(amount), qty);
+    return { sku: item.sku, item_name: item.item_name || '', sold: qty - returned, returned };
+  });
+}
 
-  return {
-    entries: items.map((item, index) => {
-      const back = returned.get(index) ?? 0;
-      return { sku: item.sku, item_name: item.item_name || '', sold: (Number(item.qty) || 0) - back, returned: back };
-    }),
-  };
+// The amount is only asked when an item has more than one piece.
+function pickedAmount(fields) {
+  return fields.fields.has('returned_amount') ? fields.getStringSelectValues('returned_amount')[0] : 'all';
 }
 
 async function handleSalesProofModal(interaction, customId, userName, date, time) {
@@ -235,9 +224,25 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
   let finalResolutions = [];
   if (action === 'RESOLVED') {
     const items = (threadRecord?.items ?? []).filter(i => i.sku);
-    if (interaction.fields.fields.has('returned_0')) {
-      const { entries, error } = readPickedSplit(interaction.fields, items);
-      if (error) return interaction.editReply({ content: error });
+    if (interaction.fields.fields.has('returned_items')) {
+      if (pickedAmount(interaction.fields) === 'different') {
+        const button = new ButtonBuilder()
+          .setCustomId(`continue_split_1_s2_${submissionId}`)
+          .setLabel('Enter the amounts')
+          .setStyle(ButtonStyle.Primary);
+        // The typed form starts with everything sold and can't remember this popup, so repeat the choices.
+        const picked = interaction.fields.getStringSelectValues('returned_items')
+          .filter(index => items[index]).map(index => `• ${items[index].qty}× ${items[index].sku}`).join('\n');
+        return interaction.editReply({
+          content: ('Nothing is saved yet. Every item in the next form starts as **sold**, so change the returned ones you picked:\n' +
+            `${picked}\n\nThen add your photos again.${notes ? ` Your note, to copy:\n> ${notes}` : ''}`).slice(0, 2000),
+          components: [new ActionRowBuilder().addComponents(button)],
+        });
+      }
+      const entries = readPickedSplit(interaction.fields, items);
+      if (!entries) {
+        return interaction.editReply({ content: '⚠️ The items of this request have changed. Please choose **SPLIT** again.' });
+      }
       finalResolutions = entries;
     } else {
       // Typed split (splitResolveModal), saved as a draft before this popup.

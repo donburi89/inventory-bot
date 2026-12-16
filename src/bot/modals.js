@@ -79,45 +79,52 @@ function sundayProofModal(submissionId, action) {
 }
 
 /**
- * Split popup: Sales picks what was returned, everything else counts as sold. One option per
- * possible amount, so an item with 3 pieces has "1 of 3", "2 of 3" and "3 of 3 returned".
- * Returns null when the amounts don't fit (3 lists of 25, as a popup holds 5 fields and the
- * proof needs 2); those requests use splitResolveModal.
+ * Split popup: Sales picks the returned items, then how many of each. Everything else counts as sold.
+ * One number for all items fits 120 of the first 125 splits; "Different amounts" opens the typed
+ * split (splitResolveModal). Returns null when the items don't fit in one Discord list.
  */
 function splitPickModal(submissionId, items) {
-  // Count first: the form has no maximum quantity, and building millions of options crashes the bot.
-  const pieces = items.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-  if (pieces < 1 || pieces > 75) return null;
+  if (items.length > 25) return null;
+  const maxQty = Math.max(...items.map(item => Number(item.qty) || 0));
 
-  const options = items.flatMap((item, index) => {
-    const qty = Number(item.qty) || 0;
-    const name = item.item_name || item.sku;
-    return Array.from({ length: qty }, (_, i) => ({
-      value: `${index}:${i + 1}`,
-      label: (qty === 1 ? name : `${i + 1} of ${qty} returned: ${name}`).slice(0, 100),
-      description: String(item.sku).slice(0, 100),
-    }));
-  });
-
-  const lists = [];
-  for (let i = 0; i < options.length; i += 25) lists.push(options.slice(i, i + 25));
-
-  // Same custom ID and proof fields as the normal proof popup, plus the lists on top.
-  const modal = stage2ProofModal(submissionId, 'RESOLVED').setTitle('Split — pick what was returned');
-  return modal.spliceLabelComponents(0, 0, ...lists.map((list, n) =>
+  const fields = [
     new LabelBuilder()
-      .setLabel(lists.length === 1 ? 'Returned items' : `Returned items (list ${n + 1} of ${lists.length})`)
-      .setDescription('Pick only what came back. Everything else counts as sold.')
+      .setLabel('What was returned?')
+      .setDescription('Pick only the items that came back. Everything else counts as sold.')
       .setStringSelectMenuComponent(
         new StringSelectMenuBuilder()
-          .setCustomId(`returned_${n}`)
-          .setPlaceholder('Choose the returned items…')
-          .setRequired(lists.length === 1)
-          .setMinValues(lists.length === 1 ? 1 : 0)
-          .setMaxValues(list.length)
-          .addOptions(list)
-      )
-  ));
+          .setCustomId('returned_items')
+          .setPlaceholder('Choose items…')
+          .setMaxValues(items.length)
+          .addOptions(items.map((item, index) => ({
+            value: String(index),
+            label: `${item.qty}× ${item.item_name || item.sku}`.slice(0, 100),
+            description: String(item.sku).slice(0, 100),
+          })))
+      ),
+  ];
+
+  // No default on purpose: a split is final once Ops confirms, so the amount must be a choice.
+  if (maxQty > 1) {
+    const amounts = Array.from({ length: Math.min(maxQty - 1, 23) }, (_, i) => i + 1);
+    fields.push(new LabelBuilder()
+      .setLabel('How many of each?')
+      .setStringSelectMenuComponent(
+        new StringSelectMenuBuilder()
+          .setCustomId('returned_amount')
+          .setPlaceholder('Choose a number…')
+          .addOptions(
+            { value: 'all', label: 'All pieces' },
+            ...amounts.map(n => ({ value: String(n), label: `${n} of each`, ...(n > 1 && { description: 'Or all of an item that has fewer' }) })),
+            { value: 'different', label: 'Different amounts', description: 'You enter the numbers for each item next' },
+          )
+      ));
+  }
+
+  // Same custom ID and proof fields as the normal proof popup, plus these on top.
+  return stage2ProofModal(submissionId, 'RESOLVED')
+    .setTitle('Split')
+    .spliceLabelComponents(0, 0, ...fields);
 }
 
 /**
