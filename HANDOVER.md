@@ -3,6 +3,9 @@
 Written 2026-12-16 for whoever builds the dashboard, with no memory of earlier work.
 Every number was measured on production that morning, up to REQ-3193.
 
+**Update, 2026-12-16: the dashboard is live** and reads production. Before changing the production database, read
+[The live dashboard](#the-live-dashboard).
+
 **Goal:** Operations can look up any request and trust what they see, without the Google Sheet.
 
 This repo is public, so this file has no keys, file IDs or staff names. Find things by name:
@@ -22,8 +25,29 @@ This repo is public, so this file has no keys, file IDs or staff names. Find thi
 1. **Supabase has every request the LOGBOOK tab shows.** One query rebuilds it ([below](#the-query-that-rebuilds-the-logbook)), so don't import data from the Sheet. It does not have stock numbers.
 2. **The Sheet can't simply be switched off.** "TrendeTech Inventory" imports it. See [What breaks](#what-breaks-if-the-sheet-goes-away).
 3. **Start read-only.** The bot never watches the database, so a status changed by the dashboard would leave the Discord post and its buttons out of date.
-4. **Two other apps live in the same Supabase project** (schemas `rsv` and `trendenex`). Renaming or dropping columns on `threads`, `thread_history`, `products` or `employees` can break them.
+4. **Two other apps live in the same Supabase project** (schemas `rsv` and `trendenex`). Renaming or dropping columns on `threads`, `thread_history`, `products` or `employees` can break them and the dashboard.
 5. **A login is not permission.** The other apps' users share the same login system. See [Logins and access](#logins-and-access) before writing any access rule.
+
+---
+
+## The live dashboard
+
+It added these to the production database. **Don't remove them:**
+
+| Object | What it is |
+|---|---|
+| `dashboard_read` | Read rule on `threads`, `thread_history` and `dashboard_names`. Lets only `admin` and `operations` logins read |
+| `public.dashboard_lines` | View: one row per LOGBOOK line |
+| `public.dashboard_requests` | View: one row per request, built on `dashboard_lines` |
+| `public.dashboard_names` | Small table: the name as recorded, and the name to show |
+
+**Check the dashboard first before you:**
+- rename, drop or change the type of a column on `threads` or `thread_history`
+- rename a status, a `change_type` value, or a key inside `items` or `item_resolutions`: the views look for the exact text
+- change `public.rsv_my_role()` or `rsv.roster`: they decide who can read
+
+Checked on 2026-12-16: `dashboard_lines` returned exactly the same lines as the query below (9,449 lines, 3,195 requests).
+These objects exist only in production, not in `inventory-bot-beta`, and their SQL is not in this repo.
 
 ---
 
@@ -56,7 +80,7 @@ wrong or missing. The cause and repair are in [GOALS.md](GOALS.md), section C.
 | `submitter_name`, `notes` | From the form, which needs no login. Nothing links a name to a login |
 | `items` | `[{ "sku", "item_name", "qty" }]`. The same SKU can appear twice in a request |
 | `item_resolutions` | How a split was divided: `[{ "sku", "item_name", "sold", "returned" }]`. Use it only when `status` is `CONFIRMED:RESOLVED`; two other requests have leftovers |
-| `stage1_by`, `stage1_at` | Who moved it out of PENDING, and when. Set by a trigger |
+| `stage1_by`, `stage1_at` | Who first moved it out of PENDING, and when. Set by a trigger |
 | `stage2_by`, `stage2_at` | Who confirmed it or refused the proof, and when. Set by a trigger. Not reliable for CANCELLED, see [Traps](#traps) |
 | `ops_note`, `ops_note_by`, `ops_note_at` | Note by Operations, written in Discord |
 | `pending_action`, `pending_by` | What Sales asked Ops to confirm (SOLD, RETURNED or RESOLVED), and who asked |
@@ -89,7 +113,7 @@ A **split** is one request where part was sold and part returned.
 Rules the business relies on:
 - A Sales item is SOLD only after Ops confirms. Until then it is SOLD_PENDING.
 - For other departments, Ops can mark an item sold directly, without the waiting step.
-- Finished requests (`CONFIRMED:*`, `CANCELLED`) are never reopened. The production database doesn't enforce this yet.
+- Finished requests (`CONFIRMED:*`, `CANCELLED`) are never reopened. The production database so far only blocks going back to PENDING.
 
 ### The query that rebuilds the LOGBOOK
 
@@ -167,9 +191,9 @@ Not checked: whether any other file imports the LOGBOOK. Ask Operations before s
 - `trendenex` (receiving sign-offs): 5 members in `trendenex.profiles`. They read requests only through the view `trendenex.tx_requests`, which limits them to their own department.
 
 **Rules for the dashboard:**
-- **Allow only `admin` and `operations` at first.** The `sales` role is not enough to let someone in: half of its logins are TrendeNex staff, who should not see other departments.
-- Signed-in users can't read `threads` or `thread_history` directly today, because no access rule (RLS policy) allows it. Add one to each table, **`for select` only**. A `for all` rule would let them change requests from the browser.
-- If the query becomes a view, create it `with (security_invoker = true)`, or it ignores those rules.
+- **Only `admin` and `operations` can read requests**, through the rule `dashboard_read`. Don't simply add the `sales` role: half of its logins are TrendeNex staff, who should not see other departments.
+- Keep every new access rule (RLS policy) on `threads` and `thread_history` **`for select` only**. A `for all` rule would let people change requests from the browser.
+- Create any new view `with (security_invoker = true)`, as the two dashboard views are, or it ignores those rules.
 - Use a **publishable key** in the browser, never the service role or a secret key.
 
 **Don't break the other apps:**
@@ -186,7 +210,7 @@ Not checked: whether any other file imports the LOGBOOK. Ask Operations before s
 
 | Step | Done when |
 |---|---|
-| 1. Read-only LOGBOOK page, one row per line. Search REQ number, SKU, item, submitter, notes and Ops note. Filter by status, department and date submitted. Open a request to see its history and Discord link | Operations answers real lookups without the Sheet, and a signed-out visitor and a TrendeNex login both get 0 rows |
+| 1. **Live since 2026-12-16.** Read-only LOGBOOK page, one row per line. Search REQ number, SKU, item, submitter, notes and Ops note. Filter by status, department and date submitted. Open a request to see its history and Discord link | Operations answers real lookups without the Sheet, and a signed-out visitor and a TrendeNex login both get 0 rows |
 | 2. Run beside the Sheet | For two weeks, every difference between the two is explained |
 | 3. Move the three stock columns off the Sheet | "TrendeTech Inventory" no longer imports the LOGBOOK |
 | 4. Make the Sheet view-only | Nobody needs it for two weeks |
@@ -198,14 +222,13 @@ If the dashboard later changes statuses, send the change through the bot so Disc
 
 ## Decisions for the owner
 
-Step 1 needs answers to 1 and 2. The rest can wait.
+The dashboard went live for `admin` and `operations` only.
 
-1. Who may see what? "Sales sees only their own" needs a new link between logins and submitter names.
-2. Where does it live: a new app, or a page in the reservations app, which already has logins and roles?
-3. Does the dashboard replace only the LOGBOOK, or the stock file too? This decides the size of the project.
-4. Should proof photos be saved from now on? They exist only as Discord links, which expire. Saving them means copying the files to a new **private** storage bucket; the existing bucket is public.
-5. How should Operations correct a mistake in a finished request? Today they type over the Sheet. The dashboard needs a way that records who changed what.
-6. How should a duplicate request be marked? Several of the 21 open questions may be duplicates, and Supabase has no field for that.
+1. Should anyone else see it? "Sales sees only their own" needs a new link between logins and submitter names.
+2. Does the dashboard replace only the LOGBOOK, or the stock file too? This decides the size of the project.
+3. Should proof photos be saved from now on? They exist only as Discord links, which expire. Saving them means copying the files to a new **private** storage bucket; the existing bucket is public.
+4. How should Operations correct a mistake in a finished request? Today they type over the Sheet. The dashboard needs a way that records who changed what.
+5. How should a duplicate request be marked? Several of the 21 open questions may be duplicates, and Supabase has no field for that.
 
 ---
 
@@ -213,7 +236,7 @@ Step 1 needs answers to 1 and 2. The rest can wait.
 
 Details and checks are in [GOALS.md](GOALS.md).
 
-- **Bot fixes are on `beta`, not live.** They need a click-through with the test bot, then a merge to `main`. Until then, pressing "Change Status" in Discord is not saved, so Supabase shows the old status until Ops picks a new one.
+- **Bot fixes are on `beta`, not live.** They need a click-through with the test bot, then a merge to `main`. The "Change Status" fix was released early, on 2026-12-16. REQ-2074 and REQ-3145 may still show TECH from before it.
 - **The rule that locks finished requests** (`supabase/migrations/`) is only in the beta database. It goes to production *after* the bot fixes, never before. Until then, don't run `supabase db push` on production: it would apply this rule too. Run dashboard SQL on its own in the SQL editor.
 - **21 requests wait for Operations.** Their answers may change Supabase, the Sheet or both.
 - **The Sheet sync** had its main cause of lost updates fixed on 2026-12-16. Still to prove: a week with none missed. Two earlier losses are unexplained. Never add a LOGBOOK formula or formatting rule that reads a whole column for every row: that was the cause.

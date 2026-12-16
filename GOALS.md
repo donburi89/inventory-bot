@@ -18,17 +18,17 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 
 ## B. Bug fixes (approved: "do the fixes first")
 
-Code is committed on `beta` (`35dfca6`). Nothing here is live until B9.
+Code is committed on `beta` (`35dfca6`). Nothing here is live until B9, except B3 and the awaited handlers from B1, released early on 2026-12-16 (`d4ed78d`).
 
 | # | Goal | Done when | Status |
 |---|------|-----------|--------|
 | B1 | A failing button or popup never crashes the bot | Handlers are awaited in `client.js`; on beta, a forced Supabase error shows "An error occurred" and the bot keeps running | 🟡 code done, beta test pending |
 | B2 | Save to Supabase before editing Discord | A failed save leaves the buttons in place; after a final save, Discord updates still finish | 🟡 code done, beta test pending |
-| B3 | "Change Status" really resets the request | After a revert, `threads.status` is `PENDING` and the Sheet row says PENDING | 🟡 code done, beta test pending |
+| B3 | "Change Status" really resets the request | After a revert, `threads.status` is `PENDING` and the Sheet row says PENDING | 🟡 live since 2026-12-16 10:56 AM Manila; one real press still to be checked |
 | B4 | Proof messages never ping @everyone, roles or users | Writing `@everyone` in proof notes on beta sends no notification | 🟡 code done, beta test pending |
 | B5 | Proof notes can't break the 2000-char message limit | Notes are capped at 1000 chars; an over-long proof is refused before anything is saved | 🟡 code done, beta test pending |
 | B6 | Beta runs can never use production settings | `npm run dev:beta` loads only `.env.beta` (tested: a key only in `.env` stays unset) | ✅ |
-| B7 | Finished requests are final | Clicking an old button on a CONFIRMED or CANCELLED request shows "already finalised" and changes nothing. Rule is in `supabase/migrations/20261216120000_finished_requests_are_final.sql` | 🟡 applied to the **beta** database and tested there; not in production |
+| B7 | Finished requests are final | Clicking an old button on a CONFIRMED or CANCELLED request shows "already finalised" and changes nothing. Rule is in `supabase/migrations/20261216120000_finished_requests_are_final.sql` | 🟡 applied to the **beta** database and tested there. Production so far only refuses finished → PENDING (`20261216110000_keep_first_stage1.sql`) |
 | B8 | Confirm no longer reads and rewrites "who did stage 1" | Confirm functions don't touch `stage1_by` / `stage1_at` (the trigger owns them) | 🟡 code done, beta test pending |
 | B9 | All of B goes live | (1) `.env.beta` created, (2) the click-through in section F passes on beta, (3) `beta` merged into `main` and Railway deploy is SUCCESS, (4) **then** the B7 migration is applied to production, never before (3) | ⬜ |
 
@@ -62,6 +62,15 @@ above each cell. On 9,200 rows, adding a request took an estimated 2 minutes; me
 | # | Goal | Open decision | Status |
 |---|------|---------------|--------|
 | E1 | Simpler split flow for Sales (your idea: use the new Discord components), after the B fixes are live | A: one screen with a dropdown per item (no batches, no typing) · B: number boxes in the existing popups | ⬜ waiting on your choice |
+
+## G. Dashboard to replace the LOGBOOK Sheet (approved)
+
+Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order".
+
+| # | Goal | Done when | Status |
+|---|------|-----------|--------|
+| G1 | The "Change Status" fix (B3) is live, so the dashboard and the Sheet don't keep an old status after the button is pressed | On a production test request in TECH, pressing Change Status makes `threads.status` PENDING before a new status is picked | 🟡 released 2026-12-16 (`d4ed78d`) without the rest of B; one real press still to be checked |
+| G2 | Work on the bot never breaks the live dashboard | Its objects stay in place (list in [HANDOVER.md](HANDOVER.md#the-live-dashboard)), and after every production database change the dashboard still loads | 🟡 ongoing. The B fixes and the B7 rule don't touch these objects |
 
 ---
 
