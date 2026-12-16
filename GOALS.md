@@ -37,11 +37,17 @@ Code is committed on `beta` (`35dfca6`). Nothing here is live until B9.
 Missed updates: a status change that arrives right after a request is created was dropped,
 so the Sheet stayed PENDING (REQ-3185, 3189, 3192 on 2026-12-15).
 
+Main cause, found 2026-12-16: a conditional formatting rule, `=ISODD(COUNTUNIQUE($A$3:$A3))`, recounted every ID
+above each cell. On 9,200 rows, adding a request took an estimated 2 minutes; messages arriving meanwhile waited
+30 s (`LOCK_TIMEOUT_MS`) and were dropped. Never use a rule or formula in LOGBOOK that reads a whole column per row.
+
 | # | Goal | Done when | Status |
 |---|------|-----------|--------|
 | C1 | Fixed `Code.gs` handles out-of-order updates | `node apps-script/check.js apps-script/Code.gs` passes all 9 checks | ✅ |
 | C2 | Fixed script runs on the beta Sheet | Beta script has `WEBHOOK_SECRET` in Script Properties, new code released with **Manage deployments → New version**, and a request clicked to TECH within seconds of creation shows TECH in "LOGBOOK - BETA BRANCH" | ✅ version 5, 2026-12-16: ops note, create-then-TECH, and status-before-rows (`{"created":1}`) all correct; test data removed |
 | C3 | Fixed script runs on the production Sheet | Same as C2 on "LOGBOOK - IN PRODUCTION", with production's own secret; deployment URL unchanged | ✅ released 2026-12-16 ~7:25 AM Manila; Drive copy confirmed to be the new code. First real replies still to be checked (C4) |
+| C5 | Adding a request is fast again | Shading rule replaced with `=ISODD(VALUE(RIGHT($A3,1)))`; new requests take seconds, not minutes | ✅ 2026-12-16: 51 adds took 3-8 s each |
+| C6 | Sheet repaired from Supabase | A full comparison shows only requests staff must confirm | 🟡 2026-12-16: 51 missing added, 21 statuses corrected; 23 wait for staff. Undo copy: tab "LOGBOOK backup 2026-12-16" |
 | C4 | No new missed updates | For a week after C3, Sheet statuses match `threads.status` for every new request | ⬜ |
 
 ## D. Ways of working (approved)
@@ -61,7 +67,8 @@ so the Sheet stayed PENDING (REQ-3185, 3189, 3192 on 2026-12-15).
 
 ## Not approved yet (proposed, waiting on a decision)
 
-- Correct the 3 stale production Sheet rows (REQ-3185, 3189, 3192 should say TECH).
+- Raise `LOCK_TIMEOUT_MS` in `Code.gs` from 30000 to 300000 as a backup (one line, then release a new version).
+- Automatic check that compares Supabase with the Sheet and repairs differences (two December losses were never explained).
 - Rotate the Sheet webhook secret (the production value is in the public `SETUP_GUIDE.md` and git history) and remove it from the guide.
 - Redesign the forum posts with Components V2, and draw them from the database ("render from DB").
 - Put the full database schema in the repo (one-time `pg_dump --schema-only`, no Docker) and remove the beta/production drift.
