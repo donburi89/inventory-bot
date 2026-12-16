@@ -31,7 +31,7 @@ async function getThread(submissionId) {
   return data ?? null;
 }
 
-async function saveThread({ submissionId, threadId, messageId, department, items, submitterName, notes }) {
+async function saveThread({ submissionId, threadId, messageId, department, items, submitterName, notes, createdAt }) {
   const { error } = await supabase.from('threads').insert({
     submission_id:  submissionId,
     thread_id:      threadId,
@@ -40,7 +40,7 @@ async function saveThread({ submissionId, threadId, messageId, department, items
     items:          items ?? [],
     submitter_name: submitterName,
     notes:          notes ?? '',
-    created_at:     new Date().toISOString(),
+    created_at:     createdAt.toISOString(),
   });
   if (error) throw error;
 }

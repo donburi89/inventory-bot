@@ -35,13 +35,10 @@ router.post('/submit', async (req, res) => {
 
     const now      = new Date();
     const date     = now.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
-    const time     = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
-    const skus     = validItems.map(i => String(i.sku).trim());
-    const totalQty = validItems.reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
 
     const result = await processSubmission({
-      submissionId, date, time, department, name,
-      skus, items: validItems, qty: totalQty, notes: notes || '',
+      submissionId, date, department, name,
+      items: validItems, notes: notes || '',
     });
 
     res.json({ success: true, submissionId, ...result });

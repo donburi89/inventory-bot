@@ -1,6 +1,7 @@
 const { MessageFlags, ComponentType, RESTJSONErrorCodes } = require('discord.js');
 const { client } = require('../discord-client');
 const { getThread } = require('../../services/supabase');
+const { requestCard } = require('../messages');
 
 function formatDateTime() {
   const now = new Date();
@@ -33,20 +34,27 @@ const opsRoleMention = () => `<@&${process.env.DISCORD_OPS_ROLE_ID}>`;
 const salesRoleMention = () => `<@&${process.env.DISCORD_SALES_ROLE_ID}>`;
 
 /**
- * Fetches the original starter message (the embed post) from a thread.
+ * Fetches a request's row and the card at the top of its post.
  */
-async function fetchStarterEmbed(interaction, submissionId) {
+async function fetchRequest(interaction, submissionId) {
   try {
     const record = await getThread(submissionId);
-    if (!record) return { starterMsg: null, embed: null };
+    if (!record) return { starterMsg: null, record: null };
     const guild = await interaction.client.guilds.fetch(process.env.DISCORD_GUILD_ID);
     const threadChannel = await guild.channels.fetch(record.thread_id);
-    const starterMsg = await threadChannel.fetchStarterMessage();
-    return { starterMsg, embed: starterMsg?.embeds[0] ?? null };
+    return { starterMsg: await threadChannel.fetchStarterMessage(), record };
   } catch (e) {
-    console.error('fetchStarterEmbed failed:', e.message || e);
-    return { starterMsg: null, embed: null };
+    console.error('fetchRequest failed:', e.message || e);
+    return { starterMsg: null, record: null };
   }
+}
+
+/**
+ * Redraws the card at the top of the post. Posts from before the cards have an embed there:
+ * clearing content and embeds turns it into a card.
+ */
+function editRequestCard(starterMsg, record, status, rows) {
+  return starterMsg.edit({ content: null, embeds: [], ...requestCard(record, status, rows) });
 }
 
 async function announceInThread(message, card) {
@@ -62,6 +70,7 @@ async function announceInThread(message, card) {
  * split table, notes) stay, and so does the text of messages from before the cards.
  */
 async function clearControls(message) {
+  if (message.id === message.channelId) return; // the request itself: never delete it, editRequestCard redraws it
   if (!message.flags?.has(MessageFlags.IsComponentsV2)) return message.edit({ components: [] });
   const isRow = (c) => c.type === ComponentType.ActionRow;
   if (!message.components.some(c => isRow(c) || c.components?.some(isRow))) return;
@@ -94,7 +103,8 @@ module.exports = {
   hasSalesRole,
   opsRoleMention,
   salesRoleMention,
-  fetchStarterEmbed,
+  fetchRequest,
+  editRequestCard,
   announceInThread,
   clearControls,
   cleanThreadButtons

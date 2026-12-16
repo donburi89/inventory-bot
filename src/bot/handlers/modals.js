@@ -1,6 +1,5 @@
 const { MessageFlags, ButtonBuilder, ActionRowBuilder, ButtonStyle } = require('discord.js');
 const {
-  buildStatusEmbed,
   stage2SalesRow,
   confirmationRow,
   opsNoteRow,
@@ -29,7 +28,8 @@ const {
   hasOpsRole,
   opsRoleMention,
   salesRoleMention,
-  fetchStarterEmbed,
+  fetchRequest,
+  editRequestCard,
   announceInThread,
   clearControls,
   cleanThreadButtons
@@ -151,16 +151,13 @@ async function handleSplitModal(interaction, customId, userName, date, time) {
     starterMsg = await threadChannel.fetchStarterMessage();
   } catch (e) { }
 
-  const targetEmbed = starterMsg ? starterMsg.embeds[0] : null;
-
-  if (!starterMsg || !targetEmbed) {
+  if (!starterMsg) {
     return interaction.editReply({ content: `✅ Split saved, but could not locate original thread message.` });
   }
 
   const statusLine = `✅ **CONFIRMED: RESOLVED** ${splitSummary} — split by **${userName}** (OPS) — ${date}, ${time}`;
-  const updatedEmbed = buildStatusEmbed(targetEmbed, statusLine);
 
-  await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
+  await editRequestCard(starterMsg, record, statusLine);
   await setPendingResolution(submissionId, finalResolutions, userName);
   await confirmPendingResolution(submissionId, userName);
 
@@ -194,25 +191,22 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
   const submissionId = withoutPrefix.substring(actionEnd + 1);
   const notes = interaction.fields.getTextInputValue('action_notes') || '';
 
-  const { starterMsg, embed } = await fetchStarterEmbed(interaction, submissionId);
-  if (!starterMsg || !embed) {
-    return interaction.editReply({ content: '⚠️ Could not find original submission embed.' });
+  const { starterMsg, record } = await fetchRequest(interaction, submissionId);
+  if (!starterMsg) {
+    return interaction.editReply({ content: '⚠️ Could not find the original post.' });
   }
 
-  const threadRecord = await getThread(submissionId);
-  if (threadRecord) {
-    const isFinalized = threadRecord.status?.startsWith('CONFIRMED') || threadRecord.status === 'CANCELLED';
-    if (isFinalized) {
-      try { await clearControls(interaction.message); } catch (e) { }
-      return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
-    }
-    // Another person's proof is with Ops: replacing it now could get the wrong numbers confirmed.
-    if (threadRecord.status?.endsWith('_PENDING') && threadRecord.pending_by !== userName) {
-      return interaction.editReply({ content: `⚠️ **${threadRecord.pending_by}** already sent proof for this request. Please wait for Ops to check it.` });
-    }
+  const isFinalized = record.status?.startsWith('CONFIRMED') || record.status === 'CANCELLED';
+  if (isFinalized) {
+    try { await clearControls(interaction.message); } catch (e) { }
+    return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
+  }
+  // Another person's proof is with Ops: replacing it now could get the wrong numbers confirmed.
+  if (record.status?.endsWith('_PENDING') && record.pending_by !== userName) {
+    return interaction.editReply({ content: `⚠️ **${record.pending_by}** already sent proof for this request. Please wait for Ops to check it.` });
   }
 
-  const department = embed.fields.find(f => f.name === 'Department')?.value ?? '—';
+  const { department } = record;
   const uploadedFiles = interaction.fields.getUploadedFiles('proof_photo');
   const photoUrls = uploadedFiles ? [...uploadedFiles.values()].map(f => f.url) : [];
 
@@ -223,14 +217,14 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
   let splitSummary = '';
   let finalResolutions = [];
   if (action === 'RESOLVED') {
-    const items = (threadRecord?.items ?? []).filter(i => i.sku);
+    const items = (record.items ?? []).filter(i => i.sku);
     const draft = await getResolutionDraft(submissionId);
     if (draft?.user_id && draft.user_id !== interaction.member.user.id) {
       return interaction.editReply({ content: '⚠️ Someone else is splitting this request. Please choose **SPLIT** again to enter your own numbers.' });
     }
     // The draft is cleared once saved; on a retry, reuse the breakdown already stored. Not after a
     // rejection: those are the numbers Ops refused.
-    finalResolutions = draft?.entries ?? (threadRecord?.status === 'RESOLVED_PENDING' ? threadRecord.item_resolutions : null) ?? [];
+    finalResolutions = draft?.entries ?? (record.status === 'RESOLVED_PENDING' ? record.item_resolutions : null) ?? [];
     if (finalResolutions.length === 0 || finalResolutions.length !== items.length) {
       return interaction.editReply({ content: '⚠️ The split is not complete. Please choose **SPLIT** again and fill in all items.' });
     }
@@ -258,14 +252,13 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
     ? splitTableCard(finalResolutions, userName, department, notes)
     : updateCard({ color: COLORS.orange, title: `📸 ${action} proof`, text: notes && salesNote(notes), by: userName }),
   proofContent, notes);
-  const statusLine = `📸 **${userName}** prompted **${action}**${splitSummary} from **${department}** — ${date}, ${time}\n[📎 View proof (${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''})](${proofMsg.url})${notes ? `\n> ${notes}` : ''}\n⏳ Awaiting Ops confirmation`;
-  const updatedEmbed = buildStatusEmbed(embed, statusLine);
+  const statusLine = `📸 **${userName}** prompted **${action}**${splitSummary} from **${department}** — ${date}, ${time}\n[📎 View proof (${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''})](${proofMsg.url})\n⏳ Awaiting Ops confirmation${notes ? `\n${quote(notes)}` : ''}`;
 
   try {
-    await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
+    await editRequestCard(starterMsg, record, statusLine);
   } catch (err) {
-    console.error('Embed edit failed:', err.message);
-    return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
+    console.error('Request card edit failed:', err.message);
+    return interaction.editReply({ content: '⚠️ Could not update the post. Please try again.' });
   }
 
   const card = await starterMsg.channel.send(updateCard({
@@ -288,20 +281,17 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
   const submissionId = withoutPrefix.substring(actionEnd + 1);
   const notes = interaction.fields.getTextInputValue('sunday_notes') || '';
 
-  const { starterMsg, embed } = await fetchStarterEmbed(interaction, submissionId);
-  if (!starterMsg || !embed) {
-    return interaction.editReply({ content: '⚠️ Could not find original submission embed.' });
+  const { starterMsg, record } = await fetchRequest(interaction, submissionId);
+  if (!starterMsg) {
+    return interaction.editReply({ content: '⚠️ Could not find the original post.' });
   }
 
-  const department = embed.fields.find(f => f.name === 'Department')?.value ?? '—';
+  const { department } = record;
 
-  const threadRecord = await getThread(submissionId);
-  if (threadRecord) {
-    const isFinalized = threadRecord.status?.startsWith('CONFIRMED') || threadRecord.status === 'CANCELLED';
-    if (isFinalized) {
-      try { await clearControls(interaction.message); } catch (e) { }
-      return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
-    }
+  const isFinalized = record.status?.startsWith('CONFIRMED') || record.status === 'CANCELLED';
+  if (isFinalized) {
+    try { await clearControls(interaction.message); } catch (e) { }
+    return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
   }
 
   if (!isSundayMode(department)) {
@@ -332,14 +322,13 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
   }), proofContent, notes);
 
   if (action === 'TRANSFERRED') {
-    const statusLine = `🔄 **TRANSFERRED** — prompted by **${userName}** (Sales/Sunday) — ${date}, ${time}\n[📎 View proof (${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''})](${proofMsg.url})${notes ? `\n> ${notes}` : ''}`;
-    const updatedEmbed = buildStatusEmbed(embed, statusLine);
+    const statusLine = `🔄 **TRANSFERRED** — prompted by **${userName}** (Sales/Sunday) — ${date}, ${time}\n[📎 View proof (${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''})](${proofMsg.url})${notes ? `\n${quote(notes)}` : ''}`;
 
     try {
-      await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
+      await editRequestCard(starterMsg, record, statusLine);
     } catch (err) {
-      console.error('Embed edit failed:', err.message);
-      return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
+      console.error('Request card edit failed:', err.message);
+      return interaction.editReply({ content: '⚠️ Could not update the post. Please try again.' });
     }
 
     const card = await starterMsg.channel.send(updateCard({

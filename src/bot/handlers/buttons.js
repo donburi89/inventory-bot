@@ -1,6 +1,5 @@
 const { MessageFlags, ButtonBuilder, ActionRowBuilder, ButtonStyle, escapeMarkdown } = require('discord.js');
 const {
-  buildStatusEmbed,
   stage2SalesRow,
   stage2OpsRow,
   confirmationRow,
@@ -36,7 +35,8 @@ const {
   hasSalesRole,
   opsRoleMention,
   salesRoleMention,
-  fetchStarterEmbed,
+  fetchRequest,
+  editRequestCard,
   announceInThread,
   clearControls,
   cleanThreadButtons
@@ -55,7 +55,7 @@ async function handleOpsNote(interaction, id) {
   return interaction.showModal(opsNoteModal(id, record?.ops_note ?? ''));
 }
 
-async function handleStage1Ops(interaction, action, submissionId, embed) {
+async function handleStage1Ops(interaction, action, submissionId) {
   if (!hasOpsRole(interaction)) {
     return interaction.reply({ content: '🚫 Only Ops/Management can use these buttons.', flags: MessageFlags.Ephemeral });
   }
@@ -68,19 +68,21 @@ async function handleStage1Ops(interaction, action, submissionId, embed) {
   const ACTION = action.toUpperCase();
 
   const isTerminal = ACTION === 'CANCELLED';
-  const department = embed.fields.find(f => f.name === 'Department')?.value ?? '—';
+  const record = await getThread(submissionId);
+  if (!record) {
+    return interaction.editReply({ content: '⚠️ Could not find this request.' });
+  }
 
   const statusLine = `🔄 Status updated to **${ACTION}** by **${userName}** (OPS) — ${date}, ${time}`;
-  const updatedEmbed = buildStatusEmbed(embed, statusLine);
 
   // Save first: if this fails, the buttons stay and the user sees an error.
   await updateThreadStatus(submissionId, ACTION, userName);
 
   try {
-    await interaction.message.edit({ embeds: [updatedEmbed], components: [] });
+    await editRequestCard(interaction.message, record, statusLine);
   } catch (err) {
-    console.error('Embed edit failed:', err.message);
-    return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
+    console.error('Request card edit failed:', err.message);
+    return interaction.editReply({ content: '⚠️ Could not update the post. Please try again.' });
   }
 
   if (isTerminal) {
@@ -88,13 +90,13 @@ async function handleStage1Ops(interaction, action, submissionId, embed) {
       color: COLORS.grey, title: '🛑 CANCELLED', text: 'This request is closed.', by: userName,
     }));
   } else {
-    const isSalesRequest = String(department || '').trim().toLowerCase() === 'sales';
+    const isSalesRequest = String(record.department || '').trim().toLowerCase() === 'sales';
     await interaction.message.channel.send(updateCard({
       ...STAGE1_CARDS[ACTION],
       ping: isSalesRequest ? salesRoleMention() : opsRoleMention(),
       text: 'choose what happened to the items when ready.',
       by: userName,
-      rows: [pickStage2Row(department, submissionId), opsNoteRow(submissionId)],
+      rows: [pickStage2Row(record.department, submissionId), opsNoteRow(submissionId)],
     }));
   }
 
@@ -113,22 +115,21 @@ async function handleStage2Ops(interaction, action, submissionId) {
   const { date, time } = formatDateTime();
   const ACTION = action.toUpperCase();
 
-  const { starterMsg, embed: starterEmbed } = await fetchStarterEmbed(interaction, submissionId);
-  if (!starterMsg || !starterEmbed) {
-    return interaction.editReply({ content: '⚠️ Could not find the original embed.' });
+  const { starterMsg, record } = await fetchRequest(interaction, submissionId);
+  if (!starterMsg) {
+    return interaction.editReply({ content: '⚠️ Could not find the original post.' });
   }
 
   const statusLine = `✅ **CONFIRMED: ${ACTION}** — finalised by **${userName}** (OPS) — ${date}, ${time}`;
-  const updatedEmbed = buildStatusEmbed(starterEmbed, statusLine);
 
   await confirmPendingAction(submissionId, ACTION, userName);
 
   // The request is now final, so a retry would be refused: finish the Discord steps best-effort.
   try {
-    await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
+    await editRequestCard(starterMsg, record, statusLine);
     await clearControls(interaction.message);
   } catch (err) {
-    console.error('Embed edit failed (request already saved as final):', err.message);
+    console.error('Request card edit failed (request already saved as final):', err.message);
   }
 
   await announceInThread(interaction.message, updateCard({
@@ -204,13 +205,12 @@ async function handleStage2OpsRevert(interaction, submissionId) {
   const userName = guildMember.displayName;
   const { date, time } = formatDateTime();
 
-  const { starterMsg, embed: starterEmbed } = await fetchStarterEmbed(interaction, submissionId);
-  if (!starterMsg || !starterEmbed) {
-    return interaction.editReply({ content: '⚠️ Could not find the original embed.' });
+  const { starterMsg, record } = await fetchRequest(interaction, submissionId);
+  if (!starterMsg) {
+    return interaction.editReply({ content: '⚠️ Could not find the original post.' });
   }
 
   const statusLine = `🔙 Status reverted to **Stage 1** by **${userName}** — ${date}, ${time}`;
-  const updatedEmbed = buildStatusEmbed(starterEmbed, statusLine);
 
   // Save before touching Discord: otherwise Supabase, the Sheet and the dashboard keep the old status.
   try {
@@ -226,11 +226,11 @@ async function handleStage2OpsRevert(interaction, submissionId) {
   }
 
   try {
-    await starterMsg.edit({ embeds: [updatedEmbed], components: [stage1OpsRow(submissionId), opsNoteRow(submissionId)] });
+    await editRequestCard(starterMsg, record, statusLine, [stage1OpsRow(submissionId), opsNoteRow(submissionId)]);
     await clearControls(interaction.message);
   } catch (err) {
-    console.error('Embed edit failed:', err.message);
-    return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
+    console.error('Request card edit failed:', err.message);
+    return interaction.editReply({ content: '⚠️ Could not update the post. Please try again.' });
   }
 
   try { await clearResolutionDraft(submissionId); } catch (e) { }
@@ -254,9 +254,9 @@ async function handleConfirm(interaction, action, submissionId) {
   const userName = guildMember.displayName;
   const { date, time } = formatDateTime();
 
-  const { starterMsg, embed: starterEmbed } = await fetchStarterEmbed(interaction, submissionId);
-  if (!starterMsg || !starterEmbed) {
-    return interaction.editReply({ content: '⚠️ Could not find the original embed.' });
+  const { starterMsg, record } = await fetchRequest(interaction, submissionId);
+  if (!starterMsg) {
+    return interaction.editReply({ content: '⚠️ Could not find the original post.' });
   }
 
   if (action === 'yes') {
@@ -266,8 +266,7 @@ async function handleConfirm(interaction, action, submissionId) {
 
     let splitSummary = '';
     if (confirmedStatus === 'RESOLVED') {
-      const record = await getThread(submissionId);
-      if (record && record.item_resolutions) {
+      if (record.item_resolutions) {
         const finalResolutions = record.item_resolutions;
         const totalSold = finalResolutions.reduce((sum, r) => sum + r.sold, 0);
         const totalRet = finalResolutions.reduce((sum, r) => sum + r.returned, 0);
@@ -276,7 +275,6 @@ async function handleConfirm(interaction, action, submissionId) {
     }
 
     const statusLine = `✅ **CONFIRMED: ${confirmedStatus}**${splitSummary} — prompted by **${originalSubmitter}**, confirmed by **${userName}** (OPS) — ${date}, ${time}`;
-    const updatedEmbed = buildStatusEmbed(starterEmbed, statusLine);
 
     if (confirmedStatus === 'RESOLVED') {
       await confirmPendingResolution(submissionId, userName);
@@ -286,10 +284,10 @@ async function handleConfirm(interaction, action, submissionId) {
 
     // The request is now final, so a retry would be refused: finish the Discord steps best-effort.
     try {
-      await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
+      await editRequestCard(starterMsg, record, statusLine);
       await clearControls(interaction.message);
     } catch (err) {
-      console.error('Embed edit failed (request already saved as final):', err.message);
+      console.error('Request card edit failed (request already saved as final):', err.message);
     }
 
     await announceInThread(interaction.message, updateCard({
@@ -305,12 +303,11 @@ async function handleConfirm(interaction, action, submissionId) {
 
   if (action === 'no') {
     const statusLine = `❌ Proof **REJECTED** by **${userName}** (OPS) — ${date}, ${time}`;
-    const updatedEmbed = buildStatusEmbed(starterEmbed, statusLine);
 
     await updateThreadStatus(submissionId, 'REJECTED_BY_OPS', userName);
 
     try {
-      await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
+      await editRequestCard(starterMsg, record, statusLine);
       // A new message, not an edit: edits don't notify Sales.
       const card = await starterMsg.channel.send(updateCard({
         color: COLORS.red, title: '❌ Proof rejected', ping: salesRoleMention(),
@@ -321,20 +318,20 @@ async function handleConfirm(interaction, action, submissionId) {
       await clearControls(interaction.message).catch(() => {});
       await cleanThreadButtons(starterMsg.channel, card);
     } catch (err) {
-      console.error('Embed edit failed:', err.message);
-      return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
+      console.error('Request card edit failed:', err.message);
+      return interaction.editReply({ content: '⚠️ Could not update the post. Please try again.' });
     }
 
     return interaction.deleteReply();
   }
 }
 
-async function handleStage1Sunday(interaction, submissionId, embed) {
+async function handleStage1Sunday(interaction, submissionId) {
   if (!hasSalesRole(interaction)) {
     return interaction.reply({ content: '🚫 Only Sales can use this button.', flags: MessageFlags.Ephemeral });
   }
-  const department = embed.fields.find(f => f.name === 'Department')?.value ?? '—';
-  if (!isSundayMode(department)) {
+  const record = await getThread(submissionId);
+  if (!isSundayMode(record?.department)) {
     return interaction.reply({ content: '🚫 This button is only available on Sundays.', flags: MessageFlags.Ephemeral });
   }
   return interaction.showModal(sundayProofModal(submissionId, 'TRANSFERRED'));
@@ -345,7 +342,6 @@ async function handleStage1Sunday(interaction, submissionId, embed) {
 async function handleButton(interaction) {
   const { customId, message } = interaction;
   const { stage, action, submissionId } = parseCustomId(customId);
-  const embed = message.embeds[0];
 
   // 1. Ops Note (prefix match)
   if (customId.startsWith('opsnote_add_')) {
@@ -371,7 +367,7 @@ async function handleButton(interaction) {
 
   // 3. Routing
   if (stage === 's1' && ['transferred', 'tech', 'techtime', 'cancelled'].includes(action)) {
-    return handleStage1Ops(interaction, action, submissionId, embed);
+    return handleStage1Ops(interaction, action, submissionId);
   }
 
   if (stage === 's2ops' && ['sold', 'returned', 'repaired'].includes(action)) {
@@ -403,7 +399,7 @@ async function handleButton(interaction) {
   }
 
   if (stage === 's1sun' && action === 'transferred') {
-    return handleStage1Sunday(interaction, submissionId, embed);
+    return handleStage1Sunday(interaction, submissionId);
   }
 
 

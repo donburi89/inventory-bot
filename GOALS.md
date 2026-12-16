@@ -70,6 +70,7 @@ above each cell. On 9,200 rows, adding a request took an estimated 2 minutes; me
 | E7 | Only the current step has a card with a dropdown | When a step is done its card is deleted. Proof photos, proof cards, split tables, Ops notes and final results always stay | 🟡 on beta, full runs in the test server pass 2026-12-16 (REQ-034 to REQ-039). Not live |
 | E8 | The staff guides describe the dropdowns and cards | `Logbook_Discord_Guidelines.md`, `EMERGENCY_GUIDE.md` and both HTML guides match the bot | 🟡 updated on beta 2026-12-16; share them with staff after the release |
 | E9 | New secret between Supabase and the LOGBOOK script | The old value was public in `SETUP_GUIDE.md`. The new one is made by the database and stored in its Vault (`sheet_webhook_secret`). Done when it is in Script Properties (`WEBHOOK_SECRET`) and in the production webhook, a changed request reaches the Sheet, and the old value is refused | 🟡 prepared 2026-12-16, switch planned for the evening release |
+| E10 | The request card at the top is a wide card with separators and lined-up columns | Always drawn from the database; older posts switch to it at their next step; the cleanup can never delete it | 🟡 on beta, clicked through by hand in Discord 2026-12-16 (REQ-044), older post converted (REQ-022). Not live. Not checked on a phone |
 
 ## G. Dashboard to replace the LOGBOOK Sheet (approved)
 
@@ -84,6 +85,7 @@ Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order
 
 ## Not approved yet (proposed, waiting on a decision)
 
+- Send a Sheet update again when Google can't be reached. Supabase waits 5 seconds and never retries: on 2026-12-16 a one-minute outage lost the updates of two requests on beta (REQ-037, REQ-038). On production 33 of 99 calls that afternoon took longer than 5 seconds, but Google finished them.
 - Raise `LOCK_TIMEOUT_MS` in `Code.gs` from 30000 to 300000 as a backup (one line, then release a new version).
 - A forum tag per status.
 - Security updates of the packages (`npm audit fix`): tried in a copy on 2026-12-16, all simulated checks pass.
@@ -95,7 +97,6 @@ Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order
 ## Declined
 
 - Automatic check between Supabase and the Sheet: the dashboard replaces the Sheet.
-- Redesigning the post with Components V2 ("don't change the format too much from the original one").
 - Form access key for the public web form ("we don't need it"). The form and `/api/employees` stay open.
 
 ---

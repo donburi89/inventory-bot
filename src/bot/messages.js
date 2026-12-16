@@ -1,97 +1,21 @@
 const {
-  EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder,
-  ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, MessageFlags, escapeMarkdown,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder,
+  ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags, escapeMarkdown,
 } = require('discord.js');
+const { columns, textWidth } = require('./columns');
 
-const FIELD_MAX = 1024; // Discord embed field value character limit
+const shorten = (text, max) => text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text;
 
-/**
- * FIX (Issue 7): Truncate the Items field value if it would exceed Discord's
- * 1024-character field limit. Shows a count of truncated items at the end.
- */
-function truncateField(text, max = FIELD_MAX) {
-  if (text.length <= max) return text;
-  const truncated = text.substring(0, max - 40);
-  const lastNewline = truncated.lastIndexOf('\n');
-  return truncated.substring(0, lastNewline) + '\n_…(list truncated)_';
-}
+// ─── Table cells ──────────────────────────────────────────────────────────────
+// Discord has no table component: cells are inline code padded to the same width.
 
-/**
- * Builds a mobile-friendly items list. Each item spans two lines:
- *   `SKU` × **qty**
- *   Item name (wraps naturally on narrow screens)
- *
- * Items are separated by a blank line. Self-limits to Discord's 1024-char
- * embed-field budget; trailing items are dropped with a "+N more" footer.
- */
-function buildItemsList(items) {
-  const valid = items.filter(i => i.sku);
-  if (valid.length === 0) return '—';
-
-  const BUDGET = FIELD_MAX - 30;
-  const blocks = [];
-  let used = 0;
-  let dropped = 0;
-
-  for (let idx = 0; idx < valid.length; idx++) {
-    const i    = valid[idx];
-    const sku  = String(i.sku).trim();
-    const name = i.item_name || '—';
-    const qty  = Number(i.qty) || 0;
-    const block = `\`${sku}\` × **${qty}**\n${name}`;
-    const sepLen = blocks.length === 0 ? 0 : 2; // blank line between items
-
-    if (used + sepLen + block.length > BUDGET) {
-      dropped = valid.length - idx;
-      break;
-    }
-    blocks.push(block);
-    used += sepLen + block.length;
-  }
-
-  let out = blocks.join('\n\n');
-  if (dropped > 0) out += `\n\n_… +${dropped} more_`;
-  return out;
-}
-
-function buildInitialEmbed({ submissionId, date, time, department, name, items, skus, qty, notes }) {
-  let skuDisplay;
-
-  if (items && items.length > 0) {
-    skuDisplay = buildItemsList(items);
-  } else {
-    // Fallback when only SKUs (no item names) are available
-    const skuRows = (skus || []).map(s => `\`${String(s).trim()}\``).filter(s => s !== '``');
-    skuDisplay = skuRows.length > 0 ? skuRows.join('\n') : '—';
-  }
-
-  const totalQty  = items ? items.reduce((s, i) => s + (Number(i.qty) || 0), 0) : qty || 0;
-  const itemCount = items ? items.filter(i => i.sku).length : (skus || []).length;
-
-  return new EmbedBuilder()
-    .setColor(0x5468ff)
-    .setTitle(`📦  Submission  #${submissionId}`)
-    .addFields(
-      { name: 'Department',        value: department,                           inline: true  },
-      { name: 'Submitted By',      value: name,                                 inline: true  },
-      { name: 'Date / Time',       value: `${date} at ${time}`,                 inline: true  },
-      { name: `Items (${itemCount})`, value: skuDisplay || '—',                inline: false },
-      { name: 'Total QTY',         value: String(totalQty),                     inline: true  },
-      { name: 'Notes',             value: truncateField(notes || '—'),           inline: true  },
-      { name: 'Status',            value: '🔴  PENDING',                         inline: false }
-    )
-    .setFooter({ text: `ID: ${submissionId}` })
-    .setTimestamp();
-}
-
-function buildStatusEmbed(originalEmbed, statusLine) {
-  const fields    = [...originalEmbed.fields];
-  const statusIdx = fields.findIndex(f => f.name === 'Status');
-  if (statusIdx !== -1) {
-    fields[statusIdx] = { name: 'Status', value: truncateField(statusLine), inline: false };
-  }
-  return EmbedBuilder.from(originalEmbed).setFields(fields);
-}
+const NBSP = '\u00a0'; // Discord trims normal spaces at the edges of inline code
+const cell = (value, width) => `\`${String(value).padEnd(width, NBSP)}\``;
+const centerCell = (value, width) =>
+  cell(String(value).padStart(Math.ceil((width + String(value).length) / 2), NBSP), width);
+const skuWidth = (items) => Math.max(3, ...items.map(i => String(i.sku).length));
+// Longer names wrap and break the row
+const itemName = (item, max) => escapeMarkdown(shorten(String(item.item_name || ''), max));
 
 // ─── Update cards ─────────────────────────────────────────────────────────────
 // Every update in a request's thread is a Components V2 card. Unlike in an embed, a tag inside it pings.
@@ -132,19 +56,66 @@ function updateCard({ color, title, text = '', ping = '', by, rows = [] }) {
   };
 }
 
+const REQUEST_ITEMS_MAX = 1600; // characters; a card can hold 4000 in total
+
+function requestItems(items) {
+  const width = skuWidth(items);
+  const lines = [`${cell('SKU', width)} ${centerCell('QTY', 5)} **Item**`];
+  let used = lines[0].length;
+  for (const [index, item] of items.entries()) {
+    const row = `${cell(item.sku, width)} ${centerCell(item.qty, 5)} ${itemName(item, 44)}`;
+    if (used + row.length > REQUEST_ITEMS_MAX) {
+      lines.push(`-# … +${items.length - index} more`);
+      break;
+    }
+    lines.push(row);
+    used += row.length + 1;
+  }
+  return lines.join('\n');
+}
+
 /**
- * Split breakdown as a Components V2 card. Discord has no table component, so the columns are
- * inline code padded to the same width.
+ * The card at the top of a request's post, always drawn from its `threads` row. `status` is the
+ * line about the latest step, `rows` the menus and buttons.
+ */
+function requestCard(record, status, rows = []) {
+  const items    = (record.items ?? []).filter(i => i.sku);
+  const total    = String(items.reduce((sum, i) => sum + (Number(i.qty) || 0), 0));
+  const notes    = (record.notes || '—').trim();
+  const created  = new Date(record.created_at);
+  const format   = (options) => created.toLocaleString('en-US', { timeZone: 'Asia/Manila', ...options });
+  const date     = `${format({ year: 'numeric', month: 'short', day: 'numeric' })} at ${format({ hour: 'numeric', minute: '2-digit' })}`;
+  // A note beside the total has to fit on one line
+  const besideTotal = !notes.includes('\n') && textWidth(notes) <= 22000;
+  const divider  = () => new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Large);
+
+  const container = new ContainerBuilder()
+    .setAccentColor(0x5468ff)
+    .addTextDisplayComponents(
+      textDisplay(`### 📦 Submission #${record.submission_id}`),
+      textDisplay(columns(['Department', 'Submitted By', 'Date / Time'], [record.department, record.submitter_name, date], [0, 10700, 21900], escapeMarkdown)),
+    )
+    .addSeparatorComponents(divider())
+    .addTextDisplayComponents(textDisplay(requestItems(items)))
+    .addSeparatorComponents(divider())
+    .addTextDisplayComponents(textDisplay(besideTotal
+      ? columns(['Total QTY', 'Notes'], [total, notes], [0, 16200], escapeMarkdown)
+      : `**Total QTY**\n${total}\n\n**Notes**\n${shorten(escapeMarkdown(notes), 1000)}`))
+    .addSeparatorComponents(divider())
+    .addTextDisplayComponents(textDisplay(`**Status**\n${shorten(status, 1000)}`));
+  if (rows.length > 0) container.addActionRowComponents(...rows);
+  container.addTextDisplayComponents(textDisplay(`-# ${record.submission_id} · <t:${Math.floor(created / 1000)}:f>`));
+
+  return { flags: MessageFlags.IsComponentsV2, components: [container], allowedMentions: { parse: [] } };
+}
+
+/**
+ * Split breakdown as a Components V2 card.
  * shortcut: about 45 items fit in Discord's 4000 characters (the largest request so far has 15).
  */
 function splitTableCard(resolutions, userName, department, notes) {
-  const NBSP = '\u00a0'; // Discord trims normal spaces at the edges of inline code
-  const center = (v) => String(v).padStart(Math.ceil((6 + String(v).length) / 2), NBSP).padEnd(6, NBSP);
-  const skuWidth = Math.max(3, ...resolutions.map(r => String(r.sku).length));
-  const row = (sku, sold, returned, name) =>
-    `\`${String(sku).padEnd(skuWidth, NBSP)}\` \`${center(sold)}\` \`${center(returned)}\` ${name}`;
-  // Longer names wrap and break the row
-  const shortName = (name) => escapeMarkdown(name.length > 40 ? name.slice(0, 39).trimEnd() + '…' : name);
+  const width = skuWidth(resolutions);
+  const row = (sku, sold, returned, name) => `${cell(sku, width)} ${centerCell(sold, 6)} ${centerCell(returned, 6)} ${name}`;
   const total = (key) => resolutions.reduce((sum, r) => sum + r[key], 0);
 
   const container = new ContainerBuilder()
@@ -156,7 +127,7 @@ function splitTableCard(resolutions, userName, department, notes) {
     .addSeparatorComponents(new SeparatorBuilder())
     .addTextDisplayComponents(textDisplay([
       row('SKU', 'SOLD', 'RETURN', '**Item**'),
-      ...resolutions.map(r => row(r.sku, r.sold || '–', r.returned || '–', shortName(String(r.item_name || '')))),
+      ...resolutions.map(r => row(r.sku, r.sold || '–', r.returned || '–', itemName(r, 40))),
     ].join('\n')));
   if (notes) container.addTextDisplayComponents(textDisplay(salesNote(notes)));
   container.addTextDisplayComponents(byLine(userName));
@@ -243,8 +214,7 @@ function opsNoteRow(submissionId) {
 }
 
 module.exports = {
-  buildInitialEmbed,
-  buildStatusEmbed,
+  requestCard,
   stage1OpsRow,
   stage2SalesRow,
   stage2OpsRow,

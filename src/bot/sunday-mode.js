@@ -27,7 +27,7 @@ function isSunday() {
  * Returns true if Sunday mode applies for this interaction.
  * Conditions: it must be Sunday AND the request must be from Sales department.
  *
- * @param {string} department - the department from the embed field
+ * @param {string} department - the request's department
  */
 function isSundayMode(department) {
   if (!isSunday()) return false;

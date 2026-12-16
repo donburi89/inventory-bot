@@ -1,7 +1,7 @@
 const { ChannelType, MessageFlags, RESTJSONErrorCodes } = require('discord.js');
 const { client }      = require('./discord-client');
 const { handleButton, handleModalSubmit } = require('./interactions');
-const { buildInitialEmbed, stage1OpsRow, stage1SundaySalesRow, opsNoteRow } = require('./messages');
+const { requestCard, stage1OpsRow, stage1SundaySalesRow, opsNoteRow } = require('./messages');
 const { isSundayMode } = require('./sunday-mode');
 const { buildThreadTitle, tagsForStatus, syncTitles } = require('./thread-title');
 const { getThread, saveThread } = require('../services/supabase');
@@ -13,6 +13,9 @@ client.once('clientReady', () => {
   syncTitles();
 });
 
+// Raised by the database when a finished request is clicked again (see supabase/migrations).
+const isAlreadyFinal = (err) => String(err?.message).includes('ALREADY_FINAL');
+
 client.on('interactionCreate', async (interaction) => {
   try {
     // await so a failing handler lands in the catch below instead of crashing the process
@@ -22,18 +25,22 @@ client.on('interactionCreate', async (interaction) => {
       interaction.customId = interaction.values[0];
       const { message } = interaction;
       const editedBefore = message.editedTimestamp;
-      try { return await handleButton(interaction); }
-      finally {
+      let closed = false;
+      try {
+        return await handleButton(interaction);
+      } catch (err) {
+        closed = isAlreadyFinal(err); // someone else is just closing it and redraws the card
+        throw err;
+      } finally {
         // A private reply without deferring means "not allowed": that person can't use the menu anyway.
         const refused = interaction.ephemeral && !interaction.deferred;
-        if (!refused) await resetMenu(message, editedBefore);
+        if (!refused && !closed) await resetMenu(message, editedBefore);
       }
     }
     if (interaction.isModalSubmit()) return await handleModalSubmit(interaction);
   } catch (err) {
     console.error('Interaction error:', err);
-    // Raised by the database when a finished request is clicked again (see supabase/migrations).
-    const content = String(err?.message).includes('ALREADY_FINAL')
+    const content = isAlreadyFinal(err)
       ? '🚫 This request has already been finalised and cannot be changed.'
       : '⚠️ An error occurred. Please try again.';
     // The interaction may already be acknowledged or expired; never let the error reply throw.
@@ -86,7 +93,7 @@ function processSubmission(payload) {
   return next;
 }
 
-async function doProcessSubmission({ submissionId, date, time, department, name, items, skus, qty, notes }) {
+async function doProcessSubmission({ submissionId, date, department, name, items, notes }) {
   const forumChannel = await withTimeout(
     client.channels.fetch(process.env.DISCORD_FORUM_CHANNEL_ID),
     DISCORD_API_TIMEOUT_MS,
@@ -97,7 +104,7 @@ async function doProcessSubmission({ submissionId, date, time, department, name,
     throw new Error('DISCORD_FORUM_CHANNEL_ID must point to a Forum channel.');
   }
 
-  const embed      = buildInitialEmbed({ submissionId, date, time, department, name, items, skus, qty, notes });
+  const record     = { submission_id: submissionId, department, submitter_name: name, items, notes, created_at: new Date() };
   // On Sundays, add a Sales-only TRANSFERRED button so Sales can proceed without Ops
   const sundayComponents = isSundayMode(department) ? [stage1SundaySalesRow(submissionId)] : [];
   const components       = [stage1OpsRow(submissionId), ...sundayComponents, opsNoteRow(submissionId)];
@@ -116,7 +123,7 @@ async function doProcessSubmission({ submissionId, date, time, department, name,
     let timedOut = false;
     const createPromise = forumChannel.threads.create({
       name:        threadName,
-      message:     { embeds: [embed], components },
+      message:     requestCard(record, '🔴 PENDING', components),
       appliedTags: tagsForStatus('PENDING'),
     });
     createPromise.then(
@@ -154,7 +161,7 @@ async function doProcessSubmission({ submissionId, date, time, department, name,
     // If the insert fails, roll the Discord thread back so we never have a
     // forum post without a matching DB row (which would also skip Sheets).
     try {
-      await saveThread({ submissionId, threadId, messageId, department, items, submitterName: name, notes });
+      await saveThread({ submissionId, threadId, messageId, department, items, submitterName: name, notes, createdAt: record.created_at });
     } catch (saveErr) {
       console.error(`❌ saveThread failed for ${submissionId} — rolling back Discord thread ${threadId}:`, saveErr);
       try {
@@ -181,16 +188,14 @@ async function doProcessSubmission({ submissionId, date, time, department, name,
     const newItems     = items.filter(i => !existingSkus.includes(i.sku));
     const displayItems = newItems.length ? newItems : items;
 
-    const followUpEmbed = buildInitialEmbed({
-      submissionId, date, time, department, name,
+    const followUp = requestCard({
+      ...record,
       items: displayItems,
-      skus:  displayItems.map(i => i.sku),
-      qty:   displayItems.reduce((s, i) => s + (Number(i.qty) || 0), 0),
       notes: `${notes ? notes + ' | ' : ''}Follow-up submission`,
-    });
+    }, '🔴 PENDING', components);
 
     const msg = await withTimeout(
-      thread.send({ embeds: [followUpEmbed], components }),
+      thread.send(followUp),
       DISCORD_API_TIMEOUT_MS,
       'thread.send (follow-up)',
     );
