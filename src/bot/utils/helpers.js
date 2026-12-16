@@ -1,3 +1,4 @@
+const { MessageFlags } = require('discord.js');
 const { client } = require('../discord-client');
 const { getThread } = require('../../services/supabase');
 
@@ -70,7 +71,8 @@ async function cleanThreadButtons(channel) {
   try {
     const msgs = await channel.messages.fetch({ limit: 15 });
     for (const msg of msgs.values()) {
-      if (msg.author.bot && msg.components.length > 0) {
+      // A Components V2 card is all components: clearing them would wipe the split table.
+      if (msg.author.bot && msg.components.length > 0 && !msg.flags.has(MessageFlags.IsComponentsV2)) {
         await msg.edit({ components: [] }).catch(() => {});
       }
     }

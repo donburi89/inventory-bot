@@ -4,6 +4,7 @@ const {
   stage2SalesRow,
   confirmationRow,
   opsNoteRow,
+  splitTableCard,
 } = require('../messages');
 const {
   updateThreadStatus,
@@ -196,7 +197,6 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
   }
 
   let splitSummary = '';
-  let splitTable = '';
   let finalResolutions = [];
   if (action === 'RESOLVED') {
     const draft = await getResolutionDraft(submissionId);
@@ -208,22 +208,10 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
     const totalSold = finalResolutions.reduce((sum, r) => sum + r.sold, 0);
     const totalRet = finalResolutions.reduce((sum, r) => sum + r.returned, 0);
     splitSummary = ` (${totalSold} Sold / ${totalRet} Returned across ${finalResolutions.length} SKU${finalResolutions.length > 1 ? 's' : ''})`;
-
-    if (finalResolutions.length > 0) {
-      const tableLines = ['\nSKU                | S  | R  | Name', '-------------------|----|----|------------------------------------'];
-      for (const r of finalResolutions) {
-          const sku = String(r.sku).padEnd(18).substring(0, 18);
-          const sold = String(r.sold).padEnd(2);
-          const ret = String(r.returned).padEnd(2);
-          const name = String(r.item_name || '').substring(0, 36);
-          tableLines.push(`${sku} | ${sold} | ${ret} | ${name}`);
-      }
-      splitTable = '\n' + tableLines.join('\n');
-    }
   }
 
   const proofContent = [
-    codeBlock(`📸 Proof submitted by ${userName} — Action: ${action}${splitSummary} | Department: ${department}${splitTable}`),
+    codeBlock(`📸 Proof submitted by ${userName} — Action: ${action}${splitSummary} | Department: ${department}`),
     notes ? `> ${notes}` : null,
     photoUrls.join('\n'),
   ].filter(Boolean).join('\n');
@@ -239,6 +227,19 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
   } else {
     await setPendingAction(submissionId, action, userName);
     await updateThreadStatus(submissionId, `${action}_PENDING`, userName);
+  }
+
+  if (action === 'RESOLVED') {
+    // Already saved, so a failing table must not stop the proof from being posted.
+    try {
+      await starterMsg.channel.send({
+        flags: MessageFlags.IsComponentsV2,
+        components: [splitTableCard(finalResolutions, userName, department)],
+        allowedMentions: { parse: [] },
+      });
+    } catch (err) {
+      console.error('Split table not posted:', err.message);
+    }
   }
 
   // parse: [] — user notes and form fields must never ping @everyone, roles or users.

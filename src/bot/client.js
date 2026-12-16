@@ -19,8 +19,14 @@ client.on('interactionCreate', async (interaction) => {
     if (interaction.isStringSelectMenu()) {
       // A step menu choice carries a button's custom ID (see stepMenu in messages.js).
       interaction.customId = interaction.values[0];
+      const { message } = interaction;
+      const editedBefore = message.editedTimestamp;
       try { return await handleButton(interaction); }
-      finally { await resetMenu(interaction.message); }
+      finally {
+        // A private reply without deferring means "not allowed": that person can't use the menu anyway.
+        const refused = interaction.ephemeral && !interaction.deferred;
+        if (!refused) await resetMenu(message, editedBefore);
+      }
     }
     if (interaction.isModalSubmit()) return await handleModalSubmit(interaction);
   } catch (err) {
@@ -38,10 +44,12 @@ client.on('interactionCreate', async (interaction) => {
 });
 
 // Discord keeps the last choice selected, and choosing it again sends nothing. Redraw a menu that is
-// still there (popup closed, not allowed, save failed) so the same choice works again.
-async function resetMenu(message) {
+// still there (popup closed, save failed) so the same choice works again. If the message was edited
+// since the choice, leave it: the edit already redrew the menu or replaced it.
+async function resetMenu(message, editedBefore) {
   try {
     const fresh = await message.fetch(true);
+    if (fresh.editedTimestamp !== editedBefore) return;
     if (fresh.components.length > 0) await fresh.edit({ components: fresh.components });
   } catch (err) {
     console.error('Menu reset failed:', err.message || err);

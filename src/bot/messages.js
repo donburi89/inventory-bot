@@ -1,4 +1,7 @@
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
+const {
+  EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder,
+  ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, escapeMarkdown,
+} = require('discord.js');
 
 const FIELD_MAX = 1024; // Discord embed field value character limit
 
@@ -90,6 +93,34 @@ function buildStatusEmbed(originalEmbed, statusLine) {
   return EmbedBuilder.from(originalEmbed).setFields(fields);
 }
 
+/**
+ * Split breakdown as a Components V2 card. Discord has no table component, so the columns are
+ * inline code padded to the same width. Send it with the IsComponentsV2 flag.
+ * shortcut: about 45 items fit in Discord's 4000 characters (the largest request so far has 15).
+ */
+function splitTableCard(resolutions, userName, department) {
+  const NBSP = '\u00a0'; // Discord trims normal spaces at the edges of inline code
+  const center = (v) => String(v).padStart(Math.ceil((6 + String(v).length) / 2), NBSP).padEnd(6, NBSP);
+  const skuWidth = Math.max(3, ...resolutions.map(r => String(r.sku).length));
+  const row = (sku, sold, returned, name) =>
+    `\`${String(sku).padEnd(skuWidth, NBSP)}\` \`${center(sold)}\` \`${center(returned)}\` ${name}`;
+  // Longer names wrap and break the row
+  const shortName = (name) => escapeMarkdown(name.length > 40 ? name.slice(0, 39).trimEnd() + '…' : name);
+  const total = (key) => resolutions.reduce((sum, r) => sum + r[key], 0);
+
+  return new ContainerBuilder()
+    .setAccentColor(0xe67e22)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      `### 📸 Split proof by ${escapeMarkdown(userName)}\n💰 **${total('sold')} sold** · ↩️ **${total('returned')} returned** · ` +
+      `${resolutions.length} SKU${resolutions.length > 1 ? 's' : ''} · ${department}`
+    ))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent([
+      row('SKU', 'SOLD', 'RETURN', '**Item**'),
+      ...resolutions.map(r => row(r.sku, r.sold || '–', r.returned || '–', shortName(String(r.item_name || '')))),
+    ].join('\n')));
+}
+
 // ─── Step menus and buttons ──────────────────────────────────────────────────
 
 // Each option's value is the custom ID its button used to have, so client.js routes a
@@ -177,4 +208,5 @@ module.exports = {
   confirmationRow,
   stage1SundaySalesRow,
   opsNoteRow,
+  splitTableCard,
 };
