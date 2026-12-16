@@ -24,7 +24,7 @@ Code is committed on `beta` (`35dfca6`). Nothing here is live until B9, except B
 |---|------|-----------|--------|
 | B1 | A failing button or popup never crashes the bot | Handlers are awaited in `client.js`; on beta, a forced Supabase error shows "An error occurred" and the bot keeps running | 🟡 code done, beta test pending |
 | B2 | Save to Supabase before editing Discord | A failed save leaves the buttons in place; after a final save, Discord updates still finish | 🟡 code done, beta test pending |
-| B3 | "Change Status" really resets the request | After a revert, `threads.status` is `PENDING` and the Sheet row says PENDING | 🟡 live since 2026-12-16 10:56 AM Manila; one real press still to be checked |
+| B3 | "Change Status" really resets the request | After a revert, `threads.status` is `PENDING` and the Sheet row says PENDING | ✅ live since 2026-12-16 10:56 AM Manila; checked in real Discord with REQ-3200 |
 | B4 | Proof messages never ping @everyone, roles or users | Writing `@everyone` in proof notes on beta sends no notification | 🟡 code done, beta test pending |
 | B5 | Proof notes can't break the 2000-char message limit | Notes are capped at 1000 chars; an over-long proof is refused before anything is saved | 🟡 code done, beta test pending |
 | B6 | Beta runs can never use production settings | `npm run dev:beta` loads only `.env.beta` (tested: a key only in `.env` stays unset) | ✅ |
@@ -69,7 +69,7 @@ Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order
 
 | # | Goal | Done when | Status |
 |---|------|-----------|--------|
-| G1 | The "Change Status" fix (B3) is live, so the dashboard and the Sheet don't keep an old status after the button is pressed | On a production test request in TECH, pressing Change Status makes `threads.status` PENDING before a new status is picked | 🟡 released 2026-12-16 (`d4ed78d`) without the rest of B; one real press still to be checked |
+| G1 | The "Change Status" fix (B3) is live, so the dashboard and the Sheet don't keep an old status after the button is pressed | On a production test request in TECH, pressing Change Status makes `threads.status` PENDING before a new status is picked | ✅ 2026-12-16 (`d4ed78d`, released without the rest of B). REQ-3200: after the press, Supabase, the Sheet and the dashboard views all said PENDING, and S1 kept its first time |
 | G2 | Work on the bot never breaks the live dashboard | Its objects stay in place (list in [HANDOVER.md](HANDOVER.md#the-live-dashboard)), and after every production database change the dashboard still loads | 🟡 ongoing. The B fixes and the B7 rule don't touch these objects |
 
 ---
