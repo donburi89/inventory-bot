@@ -1,4 +1,4 @@
-const { MessageFlags, ButtonBuilder, ActionRowBuilder, ButtonStyle } = require('discord.js');
+const { MessageFlags, ButtonBuilder, ActionRowBuilder, ButtonStyle, escapeMarkdown } = require('discord.js');
 const {
   buildStatusEmbed,
   stage2SalesRow,
@@ -7,6 +7,9 @@ const {
   stage1OpsRow,
   stage1SundaySalesRow,
   opsNoteRow,
+  updateCard,
+  COLORS,
+  STAGE1_CARDS,
 } = require('../messages');
 const { stage2ProofModal, sundayProofModal, splitResolveModal, opsNoteModal } = require('../modals');
 const {
@@ -34,9 +37,9 @@ const {
   hasSalesRole,
   opsRoleMention,
   salesRoleMention,
-  codeBlock,
   fetchStarterEmbed,
   announceInThread,
+  clearControls,
   cleanThreadButtons
 } = require('../utils/helpers');
 
@@ -84,23 +87,18 @@ async function handleStage1Ops(interaction, action, submissionId, embed) {
   updateThreadTitle(submissionId, ACTION).catch(e => console.error('Title update failed:', e));
 
   if (isTerminal) {
-    await announceInThread(interaction.message, codeBlock(
-      `🛑 Status set to CANCELLED by ${userName} (OPS).\n` +
-      `This request is now closed — no further action needed.`
-    ));
+    await announceInThread(interaction.message, updateCard({
+      color: COLORS.grey, title: '🛑 CANCELLED', text: 'This request is closed.', by: userName,
+    }));
   } else {
     const isSalesRequest = String(department || '').trim().toLowerCase() === 'sales';
-    const nextRoleMention = isSalesRequest ? salesRoleMention() : opsRoleMention();
-    const nextStepHint = isSalesRequest
-      ? 'please proceed with the next step when ready.'
-      : 'please finalise the request when ready.';
-
-    await interaction.message.channel.send({
-      content: codeBlock(`📢 Status updated to ${ACTION} by ${userName} (OPS)`) +
-        `\n${nextRoleMention} — ${nextStepHint}`,
-      components: [pickStage2Row(department, submissionId), opsNoteRow(submissionId)],
-      allowedMentions: { parse: ['roles'] },
-    });
+    await interaction.message.channel.send(updateCard({
+      ...STAGE1_CARDS[ACTION],
+      ping: isSalesRequest ? salesRoleMention() : opsRoleMention(),
+      text: 'choose what happened to the items when ready.',
+      by: userName,
+      rows: [pickStage2Row(department, submissionId), opsNoteRow(submissionId)],
+    }));
   }
 
   return interaction.deleteReply();
@@ -131,17 +129,16 @@ async function handleStage2Ops(interaction, action, submissionId) {
   // The request is now final, so a retry would be refused: finish the Discord steps best-effort.
   try {
     await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
-    await interaction.message.edit({ components: [] });
+    await clearControls(interaction.message);
   } catch (err) {
     console.error('Embed edit failed (request already saved as final):', err.message);
   }
 
   updateThreadTitle(submissionId, `CONFIRMED:${ACTION}`).catch(e => console.error('Title update failed:', e));
 
-  await announceInThread(interaction.message, codeBlock(
-    `🎉 ${ACTION} has been finalised by ${userName} (OPS).\n` +
-    `This request is now closed.`
-  ));
+  await announceInThread(interaction.message, updateCard({
+    color: COLORS.green, title: `✅ ${ACTION} confirmed`, text: 'This request is closed.', by: userName,
+  }));
 
   await cleanThreadButtons(starterMsg.channel);
   return interaction.deleteReply();
@@ -224,7 +221,7 @@ async function handleStage2OpsRevert(interaction, submissionId) {
   try {
     const { status } = await getThread(submissionId);
     if (status.startsWith('CONFIRMED') || status === 'CANCELLED') {
-      await interaction.message.edit({ components: [] }).catch(() => {});
+      await clearControls(interaction.message).catch(() => {});
       return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
     }
     await updateThreadStatus(submissionId, 'PENDING', userName);
@@ -235,7 +232,7 @@ async function handleStage2OpsRevert(interaction, submissionId) {
 
   try {
     await starterMsg.edit({ embeds: [updatedEmbed], components: [stage1OpsRow(submissionId), opsNoteRow(submissionId)] });
-    await interaction.message.edit({ components: [] });
+    await clearControls(interaction.message);
   } catch (err) {
     console.error('Embed edit failed:', err.message);
     return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
@@ -243,10 +240,10 @@ async function handleStage2OpsRevert(interaction, submissionId) {
 
   try { await clearResolutionDraft(submissionId); } catch (e) { }
 
-  await announceInThread(interaction.message,
-    codeBlock(`🔙 Status reverted to Stage 1 by ${userName} (OPS)`) +
-    `\n${opsRoleMention()} — please review the situation and select an action.`
-  );
+  await announceInThread(interaction.message, updateCard({
+    color: COLORS.red, title: '🔴 Back to PENDING', ping: opsRoleMention(),
+    text: 'choose a new status in the request at the top.', by: userName,
+  }));
 
   return interaction.deleteReply();
 }
@@ -295,17 +292,19 @@ async function handleConfirm(interaction, action, submissionId) {
     // The request is now final, so a retry would be refused: finish the Discord steps best-effort.
     try {
       await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
-      await interaction.message.edit({ components: [] });
+      await clearControls(interaction.message);
     } catch (err) {
       console.error('Embed edit failed (request already saved as final):', err.message);
     }
 
     updateThreadTitle(submissionId, `CONFIRMED:${confirmedStatus}`).catch(e => console.error('Title update failed:', e));
 
-    await announceInThread(interaction.message, codeBlock(
-      `🎉 ${confirmedStatus} has been CONFIRMED by ${userName} (OPS).\n` +
-      `Originally prompted by ${originalSubmitter}. This request is now finalised.`
-    ));
+    await announceInThread(interaction.message, updateCard({
+      color: COLORS.green,
+      title: `✅ ${confirmedStatus === 'RESOLVED' ? 'Split' : confirmedStatus} confirmed`,
+      text: `Proof sent by **${escapeMarkdown(originalSubmitter)}**. This request is closed.`,
+      by: userName,
+    }));
 
     await cleanThreadButtons(starterMsg.channel);
     return interaction.deleteReply();
@@ -319,13 +318,15 @@ async function handleConfirm(interaction, action, submissionId) {
 
     try {
       await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
+      // Clear this one directly: the sweep only reaches the last 15 messages.
+      await clearControls(interaction.message).catch(() => {});
       await cleanThreadButtons(starterMsg.channel);
 
-      await interaction.message.edit({
-        content: codeBlock(`❌ Proof rejected by ${userName} (OPS)`) +
-          `\n${salesRoleMention()} — please review the rejection and re-submit.`,
-        components: [stage2SalesRow(submissionId)],
-      });
+      // A new message, not an edit: edits don't notify Sales.
+      await starterMsg.channel.send(updateCard({
+        color: COLORS.red, title: '❌ Proof rejected', ping: salesRoleMention(),
+        text: 'check the proof and send it again.', by: userName, rows: [stage2SalesRow(submissionId)],
+      }));
     } catch (err) {
       console.error('Embed edit failed:', err.message);
       return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
@@ -364,8 +365,13 @@ async function handleButton(interaction) {
     if (record) {
       const isFinalized = record.status?.startsWith('CONFIRMED') || record.status === 'CANCELLED';
       if (isFinalized) {
-        try { await message.edit({ components: [] }); } catch (e) { }
+        try { await clearControls(message); } catch (e) { }
         return interaction.reply({ content: '🚫 This request has already been finalized and cannot be modified.', flags: MessageFlags.Ephemeral });
+      }
+      // A leftover menu must not confirm a proof that Ops already rejected.
+      if (stage === 'confirm' && record.status === 'REJECTED_BY_OPS') {
+        try { await clearControls(message); } catch (e) { }
+        return interaction.reply({ content: '🚫 This proof was already rejected. Sales needs to send it again.', flags: MessageFlags.Ephemeral });
       }
     }
   }

@@ -1,6 +1,6 @@
 const {
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder,
-  ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, escapeMarkdown,
+  ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, MessageFlags, escapeMarkdown,
 } = require('discord.js');
 
 const FIELD_MAX = 1024; // Discord embed field value character limit
@@ -93,12 +93,49 @@ function buildStatusEmbed(originalEmbed, statusLine) {
   return EmbedBuilder.from(originalEmbed).setFields(fields);
 }
 
+// ─── Update cards ─────────────────────────────────────────────────────────────
+// Every update in a request's thread is a Components V2 card. Unlike in an embed, a tag inside it pings.
+
+const COLORS = {
+  yellow: 0xf1c40f, purple: 0x9b59b6, blue: 0x3498db, orange: 0xe67e22,
+  red: 0xe74c3c, green: 0x2ecc71, grey: 0x95a5a6,
+};
+
+const STAGE1_CARDS = {
+  TRANSFERRED: { color: COLORS.yellow, title: '🟡 TRANSFERRED' },
+  TECH:        { color: COLORS.purple, title: '🟣 TECH' },
+  TECHTIME:    { color: COLORS.blue,   title: '🔵 TECHTIME' },
+};
+
+const textDisplay = (content) => new TextDisplayBuilder().setContent(content);
+// Escaped, so a note like "2*3 and 1*4" keeps its symbols
+const quote = (text) => escapeMarkdown(text).split('\n').map(line => `> ${line}`).join('\n');
+// Always the last line of a card
+const byLine = (name) => textDisplay(`-# ${escapeMarkdown(name)} · <t:${Math.floor(Date.now() / 1000)}:f>`);
+
+/**
+ * Message payload for one update. `ping` is a role mention, and the only one the card can notify.
+ */
+function updateCard({ color, title, text = '', ping = '', by, rows = [] }) {
+  const container = new ContainerBuilder()
+    .setAccentColor(color)
+    .addTextDisplayComponents(textDisplay([`### ${title}`, [ping, text].filter(Boolean).join(' ')].filter(Boolean).join('\n')));
+  if (rows.length > 0) container.addActionRowComponents(...rows);
+  container.addTextDisplayComponents(byLine(by));
+
+  return {
+    flags: MessageFlags.IsComponentsV2,
+    components: [container],
+    allowedMentions: { parse: [], roles: ping ? [ping.replace(/\D/g, '')] : [] },
+  };
+}
+
 /**
  * Split breakdown as a Components V2 card. Discord has no table component, so the columns are
- * inline code padded to the same width. Send it with the IsComponentsV2 flag.
+ * inline code padded to the same width.
  * shortcut: about 45 items fit in Discord's 4000 characters (the largest request so far has 15).
  */
-function splitTableCard(resolutions, userName, department) {
+function splitTableCard(resolutions, userName, department, notes) {
   const NBSP = '\u00a0'; // Discord trims normal spaces at the edges of inline code
   const center = (v) => String(v).padStart(Math.ceil((6 + String(v).length) / 2), NBSP).padEnd(6, NBSP);
   const skuWidth = Math.max(3, ...resolutions.map(r => String(r.sku).length));
@@ -108,17 +145,21 @@ function splitTableCard(resolutions, userName, department) {
   const shortName = (name) => escapeMarkdown(name.length > 40 ? name.slice(0, 39).trimEnd() + '…' : name);
   const total = (key) => resolutions.reduce((sum, r) => sum + r[key], 0);
 
-  return new ContainerBuilder()
-    .setAccentColor(0xe67e22)
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      `### 📸 Split proof by ${escapeMarkdown(userName)}\n💰 **${total('sold')} sold** · ↩️ **${total('returned')} returned** · ` +
+  const container = new ContainerBuilder()
+    .setAccentColor(COLORS.orange)
+    .addTextDisplayComponents(textDisplay(
+      `### 📸 Split proof\n💰 **${total('sold')} sold** · ↩️ **${total('returned')} returned** · ` +
       `${resolutions.length} SKU${resolutions.length > 1 ? 's' : ''} · ${department}`
     ))
     .addSeparatorComponents(new SeparatorBuilder())
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent([
+    .addTextDisplayComponents(textDisplay([
       row('SKU', 'SOLD', 'RETURN', '**Item**'),
       ...resolutions.map(r => row(r.sku, r.sold || '–', r.returned || '–', shortName(String(r.item_name || '')))),
     ].join('\n')));
+  if (notes) container.addTextDisplayComponents(textDisplay(quote(notes)));
+  container.addTextDisplayComponents(byLine(userName));
+
+  return { flags: MessageFlags.IsComponentsV2, components: [container], allowedMentions: { parse: [] } };
 }
 
 // ─── Step menus and buttons ──────────────────────────────────────────────────
@@ -209,4 +250,8 @@ module.exports = {
   stage1SundaySalesRow,
   opsNoteRow,
   splitTableCard,
+  updateCard,
+  quote,
+  COLORS,
+  STAGE1_CARDS,
 };

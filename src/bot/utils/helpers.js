@@ -1,4 +1,4 @@
-const { MessageFlags } = require('discord.js');
+const { MessageFlags, ComponentType } = require('discord.js');
 const { client } = require('../discord-client');
 const { getThread } = require('../../services/supabase');
 
@@ -32,10 +32,6 @@ function hasSalesRole(interaction) {
 const opsRoleMention = () => `<@&${process.env.DISCORD_OPS_ROLE_ID}>`;
 const salesRoleMention = () => `<@&${process.env.DISCORD_SALES_ROLE_ID}>`;
 
-function codeBlock(text) {
-  return '```\n' + text + '\n```';
-}
-
 /**
  * Fetches the original starter message (the embed post) from a thread.
  */
@@ -53,15 +49,26 @@ async function fetchStarterEmbed(interaction, submissionId) {
   }
 }
 
-async function announceInThread(message, content) {
+async function announceInThread(message, card) {
   try {
-    return await message.channel.send({
-      content,
-      allowedMentions: { parse: ['roles'] },
-    });
+    return await message.channel.send(card);
   } catch (err) {
     console.error('Public announcement failed:', err.message || err);
   }
+}
+
+/**
+ * Removes the menus and buttons from a message. On a Components V2 card the text is a component too,
+ * so only its action rows go.
+ */
+async function clearControls(message) {
+  if (!message.flags?.has(MessageFlags.IsComponentsV2)) return message.edit({ components: [] });
+  const isRow = (c) => c.type === ComponentType.ActionRow;
+  const before = message.components.map(c => c.toJSON());
+  if (!before.some(c => isRow(c) || c.components?.some(isRow))) return;
+  return message.edit({
+    components: before.filter(c => !isRow(c)).map(c => c.components ? { ...c, components: c.components.filter(x => !isRow(x)) } : c),
+  });
 }
 
 /**
@@ -71,9 +78,8 @@ async function cleanThreadButtons(channel) {
   try {
     const msgs = await channel.messages.fetch({ limit: 15 });
     for (const msg of msgs.values()) {
-      // A Components V2 card is all components: clearing them would wipe the split table.
-      if (msg.author.bot && msg.components.length > 0 && !msg.flags.has(MessageFlags.IsComponentsV2)) {
-        await msg.edit({ components: [] }).catch(() => {});
+      if (msg.author.bot && msg.components.length > 0) {
+        await clearControls(msg).catch(() => {});
       }
     }
   } catch (e) {
@@ -88,8 +94,8 @@ module.exports = {
   hasSalesRole,
   opsRoleMention,
   salesRoleMention,
-  codeBlock,
   fetchStarterEmbed,
   announceInThread,
+  clearControls,
   cleanThreadButtons
 };

@@ -5,6 +5,10 @@ const {
   confirmationRow,
   opsNoteRow,
   splitTableCard,
+  updateCard,
+  quote,
+  COLORS,
+  STAGE1_CARDS,
 } = require('../messages');
 const {
   updateThreadStatus,
@@ -25,9 +29,9 @@ const {
   hasOpsRole,
   opsRoleMention,
   salesRoleMention,
-  codeBlock,
   fetchStarterEmbed,
   announceInThread,
+  clearControls,
   cleanThreadButtons
 } = require('../utils/helpers');
 
@@ -161,10 +165,27 @@ async function handleSplitModal(interaction, customId, userName, date, time) {
   await confirmPendingResolution(submissionId, userName);
   updateThreadTitle(submissionId, `CONFIRMED:RESOLVED`).catch(e => console.error('Title update failed:', e));
 
-  await announceInThread(starterMsg, codeBlock(`🎉 Split resolution finalised by ${userName} (OPS).\nThis request is now closed.`));
+  await announceInThread(starterMsg, updateCard({
+    color: COLORS.green, title: '✅ Split confirmed', text: 'This request is closed.', by: userName,
+  }));
   await cleanThreadButtons(threadChannel);
 
   return interaction.editReply({ content: '✅ Split finalisation complete.' });
+}
+
+/**
+ * Posts the proof card, then the photo links in their own message. Returns that message.
+ * The request is already saved here, so a failing card must not stop the photos or lose the note.
+ */
+async function postProof(channel, buildCard, photoLinks, notes) {
+  let content = photoLinks;
+  try {
+    await channel.send(buildCard());
+  } catch (err) {
+    console.error('Proof card not posted:', err.message);
+    if (notes) content = `${quote(notes).slice(0, 1999 - photoLinks.length)}\n${photoLinks}`;
+  }
+  return channel.send({ content, allowedMentions: { parse: [] } });
 }
 
 async function handleSalesProofModal(interaction, customId, userName, date, time) {
@@ -183,7 +204,7 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
   if (threadRecord) {
     const isFinalized = threadRecord.status?.startsWith('CONFIRMED') || threadRecord.status === 'CANCELLED';
     if (isFinalized) {
-      try { await interaction.message?.edit({ components: [] }); } catch (e) { }
+      try { await clearControls(interaction.message); } catch (e) { }
       return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
     }
     // Another person's proof is with Ops: replacing it now could get the wrong numbers confirmed.
@@ -219,15 +240,11 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
     splitSummary = ` (${totalSold} Sold / ${totalRet} Returned across ${finalResolutions.length} SKU${finalResolutions.length > 1 ? 's' : ''})`;
   }
 
-  const proofContent = [
-    codeBlock(`📸 Proof submitted by ${userName} — Action: ${action}${splitSummary} | Department: ${department}`),
-    notes ? `> ${notes}` : null,
-    photoUrls.join('\n'),
-  ].filter(Boolean).join('\n');
+  const proofContent = photoUrls.join('\n');
 
   // Discord rejects messages over 2000 chars; refuse before anything is saved.
   if (proofContent.length > 2000) {
-    return interaction.editReply({ content: '⚠️ This proof is too long for one Discord message. Please shorten your notes (or upload fewer photos) and submit again.' });
+    return interaction.editReply({ content: '⚠️ The photo links are too long for one Discord message. Please upload fewer photos and submit again.' });
   }
 
   // Save first: if this fails, nothing is posted and the user sees an error.
@@ -238,27 +255,16 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
     await updateThreadStatus(submissionId, `${action}_PENDING`, userName);
   }
 
-  if (action === 'RESOLVED') {
-    // Already saved, so a failing table must not stop the proof from being posted.
-    try {
-      await starterMsg.channel.send({
-        flags: MessageFlags.IsComponentsV2,
-        components: [splitTableCard(finalResolutions, userName, department)],
-        allowedMentions: { parse: [] },
-      });
-    } catch (err) {
-      console.error('Split table not posted:', err.message);
-    }
-  }
-
-  // parse: [] — user notes and form fields must never ping @everyone, roles or users.
-  const proofMsg = await starterMsg.channel.send({ content: proofContent, allowedMentions: { parse: [] } });
+  const proofMsg = await postProof(starterMsg.channel, () => action === 'RESOLVED'
+    ? splitTableCard(finalResolutions, userName, department, notes)
+    : updateCard({ color: COLORS.orange, title: `📸 ${action} proof`, text: notes && quote(notes), by: userName }),
+  proofContent, notes);
   const statusLine = `📸 **${userName}** prompted **${action}**${splitSummary} from **${department}** — ${date}, ${time}\n[📎 View proof (${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''})](${proofMsg.url})${notes ? `\n> ${notes}` : ''}\n⏳ Awaiting Ops confirmation`;
   const updatedEmbed = buildStatusEmbed(embed, statusLine);
 
   try {
     await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
-    try { await interaction.message?.edit({ components: [] }); } catch (e) { }
+    try { await clearControls(interaction.message); } catch (e) { }
   } catch (err) {
     console.error('Embed edit failed:', err.message);
     return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
@@ -266,12 +272,11 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
 
   await cleanThreadButtons(starterMsg.channel);
 
-  await starterMsg.channel.send({
-    content: codeBlock(`📸 ${userName} has prompted ${action} with proof`) +
-      `\n${opsRoleMention()} — please review the proof above and Confirm or Cancel.`,
-    components: [confirmationRow(submissionId), opsNoteRow(submissionId)],
-    allowedMentions: { parse: ['roles'] },
-  });
+  await starterMsg.channel.send(updateCard({
+    color: COLORS.orange, title: '🟠 Waiting for Ops', ping: opsRoleMention(),
+    text: 'check the proof above.', by: userName,
+    rows: [confirmationRow(submissionId), opsNoteRow(submissionId)],
+  }));
 
   return interaction.editReply({
     content: `✅ **${action}** proof submitted with ${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''}. Ops will review and confirm.`,
@@ -296,7 +301,7 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
   if (threadRecord) {
     const isFinalized = threadRecord.status?.startsWith('CONFIRMED') || threadRecord.status === 'CANCELLED';
     if (isFinalized) {
-      try { await interaction.message?.edit({ components: [] }); } catch (e) { }
+      try { await clearControls(interaction.message); } catch (e) { }
       return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
     }
   }
@@ -312,37 +317,11 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
     return interaction.editReply({ content: '⚠️ No photos uploaded. Please try again.' });
   }
 
-  let splitSummary = '';
-  let splitTable = '';
-  if (action === 'RESOLVED') {
-    const draft = await getResolutionDraft(submissionId);
-    const finalResolutions = draft ? draft.entries : [];
-    const totalSold = finalResolutions.reduce((sum, r) => sum + r.sold, 0);
-    const totalRet = finalResolutions.reduce((sum, r) => sum + r.returned, 0);
-    splitSummary = ` (${totalSold} Sold / ${totalRet} Returned across ${finalResolutions.length} SKU${finalResolutions.length > 1 ? 's' : ''})`;
-
-    if (finalResolutions.length > 0) {
-      const tableLines = ['\nSKU                | S  | R  | Name', '-------------------|----|----|------------------------------------'];
-      for (const r of finalResolutions) {
-          const sku = String(r.sku).padEnd(18).substring(0, 18);
-          const sold = String(r.sold).padEnd(2);
-          const ret = String(r.returned).padEnd(2);
-          const name = String(r.item_name || '').substring(0, 36);
-          tableLines.push(`${sku} | ${sold} | ${ret} | ${name}`);
-      }
-      splitTable = '\n' + tableLines.join('\n');
-    }
-  }
-
-  const proofContent = [
-    codeBlock(`📸 Sunday proof submitted by ${userName} — Action: ${action}${splitSummary} | Department: ${department}${splitTable}`),
-    notes ? `> ${notes}` : null,
-    photoUrls.join('\n'),
-  ].filter(Boolean).join('\n');
+  const proofContent = photoUrls.join('\n');
 
   // Discord rejects messages over 2000 chars; refuse before anything is saved.
   if (proofContent.length > 2000) {
-    return interaction.editReply({ content: '⚠️ This proof is too long for one Discord message. Please shorten your notes (or upload fewer photos) and submit again.' });
+    return interaction.editReply({ content: '⚠️ The photo links are too long for one Discord message. Please upload fewer photos and submit again.' });
   }
 
   // Save first: if this fails, nothing is posted and the user sees an error.
@@ -350,8 +329,9 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
     await updateThreadStatus(submissionId, 'TRANSFERRED_SUNDAY', userName);
   }
 
-  // parse: [] — user notes and form fields must never ping @everyone, roles or users.
-  const proofMsg = await starterMsg.channel.send({ content: proofContent, allowedMentions: { parse: [] } });
+  const proofMsg = await postProof(starterMsg.channel, () => updateCard({
+    color: COLORS.yellow, title: `📸 ${action} proof (Sunday)`, text: notes && quote(notes), by: userName,
+  }), proofContent, notes);
 
   if (action === 'TRANSFERRED') {
     const statusLine = `🔄 **TRANSFERRED** — prompted by **${userName}** (Sales/Sunday) — ${date}, ${time}\n[📎 View proof (${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''})](${proofMsg.url})${notes ? `\n> ${notes}` : ''}`;
@@ -368,14 +348,13 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
 
     await cleanThreadButtons(starterMsg.channel);
 
-    await starterMsg.channel.send({
-      content: codeBlock(
-        `🔄 ${userName} (Sales) has marked this as TRANSFERRED with proof — Sunday submission.\n` +
-        `Please proceed with SOLD or RETURNED when ready.`
-      ) + `\n${salesRoleMention()} — please proceed with the next step when ready.`,
-      components: [stage2SalesRow(submissionId), opsNoteRow(submissionId)],
-      allowedMentions: { parse: ['roles'] },
-    });
+    await starterMsg.channel.send(updateCard({
+      ...STAGE1_CARDS.TRANSFERRED,
+      ping: salesRoleMention(),
+      text: 'choose what happened to the items when ready.',
+      by: userName,
+      rows: [stage2SalesRow(submissionId), opsNoteRow(submissionId)],
+    }));
 
     return interaction.deleteReply();
 
@@ -400,9 +379,9 @@ async function handleOpsNoteModal(interaction, customId, userName, date, time) {
     return interaction.editReply({ content: '⚠️ Failed to save ops note.' });
   }
 
-  await announceInThread(interaction.message, codeBlock(
-    `📝 Ops note updated by ${userName} — ${date}, ${time}\n${note}`
-  ));
+  await announceInThread(interaction.message, updateCard({
+    color: COLORS.grey, title: '📝 Ops note', text: quote(note), by: userName,
+  }));
   return interaction.editReply({ content: '✅ Ops note saved.' });
 }
 
