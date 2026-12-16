@@ -5,7 +5,7 @@
 -- Manual correction by Ops (SQL editor), in one transaction:
 --   begin; set local app.allow_reopen = 'on'; update threads set status = ... where ...; commit;
 --
--- The rest of the function body is unchanged from production (2026-12-16).
+-- Replaces the function from 20261216110000_keep_first_stage1.sql and keeps its stage 1 rule.
 
 CREATE OR REPLACE FUNCTION public.set_thread_stage_completion()
  RETURNS trigger
@@ -20,7 +20,7 @@ BEGIN
     END IF;
 
     -- Stage 1: first time leaving PENDING
-    IF OLD.status = 'PENDING' AND NEW.status IS DISTINCT FROM 'PENDING' THEN
+    IF OLD.status = 'PENDING' AND NEW.status IS DISTINCT FROM 'PENDING' AND OLD.stage1_at IS NULL THEN
         NEW.stage1_by := NEW.updated_by;
         NEW.stage1_at := NOW();
     END IF;

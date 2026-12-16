@@ -220,8 +220,18 @@ async function handleStage2OpsRevert(interaction, submissionId) {
   const statusLine = `🔙 Status reverted to **Stage 1** by **${userName}** — ${date}, ${time}`;
   const updatedEmbed = buildStatusEmbed(starterEmbed, statusLine);
 
-  // Without this the database (and Sheets) kept the old stage-1 status after a revert.
-  await updateThreadStatus(submissionId, 'PENDING', userName);
+  // Save before touching Discord: otherwise Supabase, the Sheet and the dashboard keep the old status.
+  try {
+    const { status } = await getThread(submissionId);
+    if (status.startsWith('CONFIRMED') || status === 'CANCELLED') {
+      await interaction.message.edit({ components: [] }).catch(() => {});
+      return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
+    }
+    await updateThreadStatus(submissionId, 'PENDING', userName);
+  } catch (err) {
+    console.error('Status revert not saved:', err.message);
+    return interaction.editReply({ content: '⚠️ Could not save the change. Please try again.' });
+  }
 
   try {
     await starterMsg.edit({ embeds: [updatedEmbed], components: [stage1OpsRow(submissionId), opsNoteRow(submissionId)] });
