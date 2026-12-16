@@ -26,7 +26,7 @@ Notes: Found on the bottom shelf.
 ```
 
 ### 2. Track Your Progress
-Since there are no interactive buttons, you must reply to your own thread to log actions:
+Since there is no dropdown to use, you must reply to your own thread to log actions:
 *   When items are moved, reply: `--- TRANSFERRED ---`
 *   When items are sold, reply: `--- SOLD ---`
 *   **Photos:** Upload proof photos directly into the thread as a normal message.
@@ -47,7 +47,7 @@ Once the system is back online, the manual logs must be synchronized back into t
 1.  Open the Web Dashboard.
 2.  Fill out the form exactly as you did in your manual thread.
 3.  Submit to let the bot create a **new official thread**.
-4.  Go to the new thread and click the buttons (`SOLD`, `RETURNED`, etc.) until it matches reality.
+4.  Ask Operations to choose `TRANSFERRED` in the new thread. Sales then chooses `SOLD`, `RETURNED` or `SPLIT` and uploads the proof again. For other departments, Operations chooses the result.
 5.  **Delete** your old manual thread to avoid confusion.
 
 ### Option B: Large Outages (Many threads)

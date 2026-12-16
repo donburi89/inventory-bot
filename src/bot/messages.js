@@ -110,6 +110,8 @@ const STAGE1_CARDS = {
 const textDisplay = (content) => new TextDisplayBuilder().setContent(content);
 // Escaped, so a note like "2*3 and 1*4" keeps its symbols
 const quote = (text) => escapeMarkdown(text).split('\n').map(line => `> ${line}`).join('\n');
+// Labelled, so it doesn't read like text from the bot
+const salesNote = (text) => `📝 **Note**\n${quote(text)}`;
 // Always the last line of a card
 const byLine = (name) => textDisplay(`-# ${escapeMarkdown(name)} · <t:${Math.floor(Date.now() / 1000)}:f>`);
 
@@ -156,7 +158,7 @@ function splitTableCard(resolutions, userName, department, notes) {
       row('SKU', 'SOLD', 'RETURN', '**Item**'),
       ...resolutions.map(r => row(r.sku, r.sold || '–', r.returned || '–', shortName(String(r.item_name || '')))),
     ].join('\n')));
-  if (notes) container.addTextDisplayComponents(textDisplay(quote(notes)));
+  if (notes) container.addTextDisplayComponents(textDisplay(salesNote(notes)));
   container.addTextDisplayComponents(byLine(userName));
 
   return { flags: MessageFlags.IsComponentsV2, components: [container], allowedMentions: { parse: [] } };
@@ -252,6 +254,7 @@ module.exports = {
   splitTableCard,
   updateCard,
   quote,
+  salesNote,
   COLORS,
   STAGE1_CARDS,
 };

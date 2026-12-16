@@ -1,4 +1,4 @@
-const { MessageFlags, ComponentType } = require('discord.js');
+const { MessageFlags, ComponentType, RESTJSONErrorCodes } = require('discord.js');
 const { client } = require('../discord-client');
 const { getThread } = require('../../services/supabase');
 
@@ -58,27 +58,27 @@ async function announceInThread(message, card) {
 }
 
 /**
- * Removes the menus and buttons from a message. On a Components V2 card the text is a component too,
- * so only its action rows go.
+ * Ends a step: deletes its card, so only the current step has a menu. Cards without a menu (proof,
+ * split table, notes) stay, and so does the text of messages from before the cards.
  */
 async function clearControls(message) {
   if (!message.flags?.has(MessageFlags.IsComponentsV2)) return message.edit({ components: [] });
   const isRow = (c) => c.type === ComponentType.ActionRow;
-  const before = message.components.map(c => c.toJSON());
-  if (!before.some(c => isRow(c) || c.components?.some(isRow))) return;
-  return message.edit({
-    components: before.filter(c => !isRow(c)).map(c => c.components ? { ...c, components: c.components.filter(x => !isRow(x)) } : c),
+  if (!message.components.some(c => isRow(c) || c.components?.some(isRow))) return;
+  return message.delete().catch(err => {
+    if (err.code !== RESTJSONErrorCodes.UnknownMessage) throw err; // already deleted
   });
 }
 
 /**
- * Sweeps the thread and removes buttons from past bot messages.
+ * Sweeps the thread and ends the steps of past bot messages, except `current`: the new step's card,
+ * posted first so there is still a menu if posting it fails.
  */
-async function cleanThreadButtons(channel) {
+async function cleanThreadButtons(channel, current) {
   try {
-    const msgs = await channel.messages.fetch({ limit: 15 });
+    const msgs = await channel.messages.fetch({ limit: 100 });
     for (const msg of msgs.values()) {
-      if (msg.author.bot && msg.components.length > 0) {
+      if (msg.author.bot && msg.components.length > 0 && msg.id !== current?.id) {
         await clearControls(msg).catch(() => {});
       }
     }

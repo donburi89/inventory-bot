@@ -11,14 +11,37 @@ Standard Operating Procedures for inventory requests and lifecycle management.
 Permissions are strictly enforced based on department.
 
 ### 💼 Sales Department
-*   **Allowed Actions:** Sold, Returned
+*   **Allowed Actions:** Sold, Returned, Split
 *   **Sunday Special:** Transferred (Sundays Only)
 *   **Mandatory:** Photo Proof is required for **ALL** actions.
 *   **Approval:** Requires Operations Approval (Except Sunday Stage 1).
 
 ### 🛠️ Operations
-*   **Allowed Actions:** All Assignment & Resolution buttons, Overrides, & Finalization.
+*   **Allowed Actions:** Assignment steps, results for non-Sales requests (including Change status), and confirming or rejecting Sales proof.
 *   **Approval:** **Instant Approval** (Operations is the final authority).
+
+---
+
+## 🧭 How a Request Post Works
+
+*   **Top card:** the request itself, with the items, notes and current status.
+*   **Coloured cards below it:** one for each update. The name and date are on the last line.
+*   **Dropdown:** there is only one in the post. For a new request, or one that is back to PENDING, it is on the top card. After that, it is on the latest step card. Each choice explains what it does.
+*   **Old step cards disappear:** when a step is done, its card is deleted. Proof photos, split tables and Ops notes always stay.
+*   **Tags:** the card tags the team that has to act next (Sales or Operations).
+
+**Card colours**
+*   🟡 Yellow: TRANSFERRED
+*   🟣 Purple: TECH
+*   🔵 Blue: TECHTIME
+*   🟠 Orange: proof sent, waiting for Ops
+*   🔴 Red: proof rejected, or back to PENDING
+*   ✅ Green: confirmed and closed
+*   🛑 Grey: cancelled, and Ops notes
+
+> **Final means final.** Once a request is confirmed or cancelled, it can't be reopened. Choices marked "Final, can't be undone" close the request right away.
+
+> **Post titles can be up to 10 minutes late.** Discord limits how often a title can change. The top card is always up to date.
 
 ---
 
@@ -28,23 +51,25 @@ Permissions are strictly enforced based on department.
 All requests must first be submitted through the HTML form to generate a #logbook-forum thread.
 
 2️⃣ **Assignment Stage**
-Assign status (e.g., Transferred / TechTime). 
+Operations chooses a status from the dropdown (e.g., Transferred / TechTime). 
 *Note: Sales must attach photo proof for Transferred on Sundays.*
 
 3️⃣ **Resolution Stage**
-*   **Sales:** Click Sold/Returned & upload evidence. **Awaits Ops approval.**
+*   **Sales:** Choose SOLD, RETURNED or SPLIT from the dropdown & upload photo proof. **Awaits Ops approval.**
+*   **Split:** type how many were sold and returned for each item, then press **Upload Proof to Finish**. With more than 5 items, press **Continue** to fill in the next ones first. Ops sees the numbers as a table.
+*   **Proof rejected?** Sales is tagged. Check the proof and send it again from the new card.
 *   **Other Depts:** Ops handles resolution directly.
 
 4️⃣ **Final Step**
-Operations must approve and close the ticket — including Sunday submissions (approved the next day).
+Operations chooses **Confirm** to close the ticket, or **Cancel** to reject the proof and send it back to Sales. This includes Sunday submissions (approved the next day).
 
 ---
 
 ## ☀️ The "Sunday Exception" Protocol
 *Operations is unavailable on Sundays. Sales is granted temporary permissions:*
 
-🔹 **Stage 1 (Assignment):** Sales can click **TRANSFERRED** themselves with photo proof (**Approved immediately**, no Ops needed).
-🔹 **Stage 2 (Resolution):** Sales clicks Sold/Returned/Split + photo proof. **Ops will approve the following day.**
+🔹 **Stage 1 (Assignment):** Sales can press the **TRANSFERRED** button themselves with photo proof (**Approved immediately**, no Ops needed). The button is only on requests submitted that Sunday.
+🔹 **Stage 2 (Resolution):** Sales chooses Sold/Returned/Split + photo proof. **Ops will approve the following day.**
 🔹 **Shelf Access:** Sales is permitted to pull items directly from the shelf (PROHIBITED on weekdays).
 🔹 **Return Box:** DO NOT return items to the shelf. Use the designated box next to the Aircon.
 🔹 **Re-borrowing:** You must get items from the shelf, not the return box (unless it is the last stock).
@@ -70,7 +95,7 @@ Operations must approve and close the ticket — including Sunday submissions (a
 ### ❌ Prohibited
 *   Creating manual threads without using the HTML Form.
 *   **Sales:** Returning items directly to the shelf.
-*   Clicking Sold/Returned buttons if you aren't Sales or Ops.
+*   Choosing Sold/Returned if you aren't Sales or Ops.
 *   Returning incomplete quantities to Operations (Tech).
 
 ---
@@ -96,7 +121,7 @@ Notes: Manual entry due to system outage.
 ```
 
 ### 2. Track Your Progress
-Since there are no buttons, reply to your own thread to log actions:
+Since there is no dropdown, reply to your own thread to log actions:
 *   Reply: `--- TRANSFERRED ---` when moving items.
 *   Reply: `--- SOLD ---` when items are sold.
 *   **Photos:** Upload proof photos directly into the thread as normal messages.
@@ -109,7 +134,7 @@ Since there are no buttons, reply to your own thread to log actions:
 ### For Staff (1-2 threads):
 1.  Open the **Web Dashboard Form**.
 2.  Fill it out exactly like your manual thread and submit.
-3.  In the **new** official thread, click the buttons until the status matches reality.
+3.  Ask Operations to choose TRANSFERRED in the **new** official thread. Sales then chooses SOLD, RETURNED or SPLIT and uploads the proof again. For other departments, Operations chooses the result.
 4.  **Delete** your old manual thread.
 
 ### For Admins (Large Outages):

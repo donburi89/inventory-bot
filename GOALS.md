@@ -67,6 +67,9 @@ above each cell. On 9,200 rows, adding a request took an estimated 2 minutes; me
 | E4 | Splits never mix up people or leave items out (bugs already live; no past split has missing items or wrong quantities) | Refused: a half-finished typed split, someone else's numbers, rejected numbers sent again, and a proof that replaces one Ops is still checking | 🟡 on beta, simulated checks pass 2026-12-16. Not live |
 | E5 | Every update is a colour-coded card instead of a code block, with the tag and dropdown inside and the name and date on the last line | The right team is notified, old dropdowns go away but the text stays, rejecting a proof now notifies Sales, and posts opened before the release still work | 🟡 on beta, full runs in the test server pass 2026-12-16 (REQ-024 to REQ-029, clicks simulated); look approved by you. Not live. Not checked: phone, the Sunday step |
 | E6 | Post titles always catch up with the status, although Discord allows only 2 renames per 10 minutes | The database lists every post whose title must change (`title_updates`). The bot works through it after every press and at startup, and sets one timer if a title has to wait (no regular checking). A restart loses nothing | 🟡 on beta, tested with a real limit, a restart and a closed post 2026-12-16 (REQ-031, REQ-032, REQ-033). Not live. **Release order: apply `20261216170000_title_updates.sql` to production first, then the code** |
+| E7 | Only the current step has a card with a dropdown | When a step is done its card is deleted. Proof photos, proof cards, split tables, Ops notes and final results always stay | 🟡 on beta, full runs in the test server pass 2026-12-16 (REQ-034 to REQ-039). Not live |
+| E8 | The staff guides describe the dropdowns and cards | `Logbook_Discord_Guidelines.md`, `EMERGENCY_GUIDE.md` and both HTML guides match the bot | 🟡 updated on beta 2026-12-16; share them with staff after the release |
+| E9 | New secret between Supabase and the LOGBOOK script | The old value was public in `SETUP_GUIDE.md`. The new one is made by the database and stored in its Vault (`sheet_webhook_secret`). Done when it is in Script Properties (`WEBHOOK_SECRET`) and in the production webhook, a changed request reaches the Sheet, and the old value is refused | 🟡 prepared 2026-12-16, switch planned for the evening release |
 
 ## G. Dashboard to replace the LOGBOOK Sheet (approved)
 
@@ -82,16 +85,16 @@ Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order
 ## Not approved yet (proposed, waiting on a decision)
 
 - Raise `LOCK_TIMEOUT_MS` in `Code.gs` from 30000 to 300000 as a backup (one line, then release a new version).
-- Automatic check that compares Supabase with the Sheet and repairs differences (two December losses were never explained).
-- Rotate the Sheet webhook secret (the production value is in the public `SETUP_GUIDE.md` and git history) and remove it from the guide.
-- One live step message (delete the previous one when a new one is posted) and a forum tag per status.
+- A forum tag per status.
+- Security updates of the packages (`npm audit fix`): tried in a copy on 2026-12-16, all simulated checks pass.
 - Put the full database schema in the repo (one-time `pg_dump --schema-only`, no Docker) and remove the beta/production drift.
 - Testing setup: `node --test` for the split parser, Sunday mode and button routing; `npm run check:beta` to validate beta IDs; a written beta checklist.
 - Clean shutdown on deploy (SIGTERM) and a `/health` check.
-- Remaining audit items (unreachable Operations split code, unused `uuid`/`cors`, stray `src/bot/package.json`, README permission table).
+- Once the bot is stable: remaining audit items (unreachable Operations split code, unused `uuid`/`cors`, stray `src/bot/package.json`, README permission table).
 
 ## Declined
 
+- Automatic check between Supabase and the Sheet: the dashboard replaces the Sheet.
 - Redesigning the post with Components V2 ("don't change the format too much from the original one").
 - Form access key for the public web form ("we don't need it"). The form and `/api/employees` stay open.
 

@@ -394,7 +394,7 @@
                 <div class="brand-logo">TrendeTech</div>
                 <div class="brand-tagline">Operations & Inventory Control</div>
             </div>
-            <div class="version-badge">Operational Guide V2.1</div>
+            <div class="version-badge">Operational Guide V2.2</div>
         </header>
 
         <div class="content">
@@ -407,7 +407,7 @@
             </div>
 
             <h2>📊 Departmental Access Matrix</h2>
-            <p>Permissions are strictly enforced based on department. Ensure you are using the correct buttons to avoid ticket stagnation.</p>
+            <p>Permissions are strictly enforced based on department. The bot only accepts the steps your department is allowed to use.</p>
             
             <div class="matrix-container">
                 <table>
@@ -424,7 +424,7 @@
                                 <span class="dept-tag">Sales Department</span>
                             </td>
                             <td>
-                                <div>Sold, Returned</div>
+                                <div>Sold, Returned, Split</div>
                                 <div style="font-size: 0.7rem; margin-top: 4px; color: var(--accent);">* Transferred (Sundays Only)</div>
                                 <div style="font-size: 0.7rem; margin-top: 4px; color: var(--caution);">* Photo Proof Mandatory for all actions</div>
                             </td>
@@ -438,7 +438,7 @@
                             <td>
                                 <span class="dept-tag">Operations</span>
                             </td>
-                            <td>Handles all Assignment & Resolution buttons, Overrides, & Finalization</td>
+                            <td>Assignment steps, results for non-Sales requests (including Change status), and confirming or rejecting Sales proof</td>
                             <td><span class="btn-status yes" style="background: var(--success); color: #fff;">Instant Approval</span></td>
                         </tr>
                     </tbody>
@@ -447,6 +447,36 @@
 
             <div class="divider"></div>
 
+            <h2>🧭 How a Request Post Works</h2>
+            <p>The card at the top shows the request and its current status. Every update below it is a coloured card, with the name and date on the last line.</p>
+            <div class="card tip">
+                <span class="card-label">Choosing the next step</span>
+                <ul style="margin-top: 12px; list-style: none;">
+                    <li style="color: var(--text); margin-bottom: 8px;"><strong>Dropdown:</strong> there is only one in the post. For a new request, or one that is back to PENDING, it is on the top card. After that, it is on the latest step card. Each choice explains what it does.</li>
+                    <li style="color: var(--text); margin-bottom: 8px;"><strong>Old step cards disappear</strong> when their step is done. Proof photos, split tables and Ops notes always stay.</li>
+                    <li style="color: var(--text); margin-bottom: 8px;"><strong>Tags:</strong> the card tags the team that has to act next (Sales or Operations).</li>
+                    <li style="color: var(--text); margin-bottom: 8px;"><strong>Titles can be up to 10 minutes late,</strong> because Discord limits how often they can change. The top card is always up to date.</li>
+                </ul>
+            </div>
+            <div class="matrix-container">
+                <table>
+                    <thead><tr><th>Card colour</th><th>Meaning</th></tr></thead>
+                    <tbody>
+                        <tr><td>🟡 Yellow</td><td>TRANSFERRED</td></tr>
+                        <tr><td>🟣 Purple</td><td>TECH</td></tr>
+                        <tr><td>🔵 Blue</td><td>TECHTIME</td></tr>
+                        <tr><td>🟠 Orange</td><td>Proof sent, waiting for Ops</td></tr>
+                        <tr><td>🔴 Red</td><td>Proof rejected, or back to PENDING</td></tr>
+                        <tr><td>✅ Green</td><td>Confirmed and closed</td></tr>
+                        <tr><td>🛑 Grey</td><td>Cancelled, and Ops notes</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card important">
+                <span class="card-label">Final means final</span>
+                <p style="margin-bottom: 0;">Once a request is confirmed or cancelled, it can't be reopened. Choices marked "Final, can't be undone" close the request right away.</p>
+            </div>
+            <div class="divider"></div>
             <h2>🔄 Visual Step-by-Step Flow</h2>
             <p>Follow this lifecycle for every item requested through the system.</p>
 
@@ -461,19 +491,19 @@
                     <div class="step-num">2</div>
                     <span class="step-icon">🖱️</span>
                     <h3>Assignment Stage</h3>
-                    <p>Assign status (e.g., Transferred / TechTime). <strong>Sales:</strong> Must attach photo proof for Transferred (Sundays Only).</p>
+                    <p>Operations chooses a status from the dropdown (e.g., Transferred / TechTime). <strong>Sales:</strong> Must attach photo proof for Transferred (Sundays Only).</p>
                 </div>
                 <div class="flow-step">
                     <div class="step-num">3</div>
                     <span class="step-icon">⚖️</span>
                     <h3>Resolution Stage</h3>
-                    <p><strong>Sales:</strong> Click Sold/Returned & upload evidence. <strong>Awaits Ops approval.</strong><br><strong>Other Depts:</strong> Ops handles resolution directly.</p>
+                    <p><strong>Sales:</strong> Choose Sold, Returned or Split from the dropdown & upload photo proof. <strong>Awaits Ops approval.</strong> If it is rejected, Sales is tagged and sends it again.<br><strong>Split:</strong> type the sold and returned numbers for each item, then press <strong>Upload Proof to Finish</strong>.<br><strong>Other Depts:</strong> Ops handles resolution directly.</p>
                 </div>
                 <div class="flow-step">
                     <div class="step-num">4</div>
                     <span class="step-icon">📦</span>
                     <h3>Final Step</h3>
-                    <p><strong>Operations</strong> must approve and close the ticket — including Sunday submissions (approved the following day).</p>
+                    <p><strong>Operations</strong> chooses Confirm, or Cancel to reject the proof — including Sunday submissions (approved the following day).</p>
                 </div>
             </div>
 
@@ -486,10 +516,10 @@
                 <span class="card-label">📅 Sunday Operations Only</span>
                 <ul style="margin-top: 12px; list-style: none;">
                     <li style="color: var(--text); font-weight: 600; margin-bottom: 12px;">
-                        🔹 <strong>Stage 1 — Assignment:</strong> Sales can click TRANSFERRED themselves with photo proof (approved immediately, no Ops needed).
+                        🔹 <strong>Stage 1 — Assignment:</strong> Sales can press the TRANSFERRED button themselves with photo proof (approved immediately, no Ops needed). The button is only on requests submitted that Sunday.
                     </li>
                     <li style="color: var(--text); font-weight: 600; margin-bottom: 12px;">
-                        🔹 <strong>Stage 2 — Resolution:</strong> Sales clicks Sold/Returned/Split and submits photo proof, same as weekdays. <strong>Ops will approve the following day.</strong>
+                        🔹 <strong>Stage 2 — Resolution:</strong> Sales chooses Sold/Returned/Split and submits photo proof, same as weekdays. <strong>Ops will approve the following day.</strong>
                     </li>
                     <li style="color: var(--text); font-weight: 600; margin-bottom: 12px;">
                         🔹 <strong>Shelf Access:</strong> Sales is permitted to pull items directly from the shelf (PROHIBITED on weekdays).
@@ -537,7 +567,7 @@
                     <ul>
                         <li>Creating manual threads without using the HTML Form.</li>
                         <li><strong>Sales:</strong> Returning items directly to the shelf.</li>
-                        <li>Clicking Sold/Returned buttons if you aren't Sales or Ops.</li>
+                        <li>Choosing Sold/Returned if you aren't Sales or Ops.</li>
                         <li>Returning incomplete quantities to Operations (Tech).</li>
                     </ul>
                 </div>

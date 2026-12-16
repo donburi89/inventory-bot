@@ -311,15 +311,15 @@ async function handleConfirm(interaction, action, submissionId) {
 
     try {
       await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
-      // Clear this one directly: the sweep only reaches the last 15 messages.
-      await clearControls(interaction.message).catch(() => {});
-      await cleanThreadButtons(starterMsg.channel);
-
       // A new message, not an edit: edits don't notify Sales.
-      await starterMsg.channel.send(updateCard({
+      const card = await starterMsg.channel.send(updateCard({
         color: COLORS.red, title: '❌ Proof rejected', ping: salesRoleMention(),
         text: 'check the proof and send it again.', by: userName, rows: [stage2SalesRow(submissionId)],
       }));
+
+      // Clear this one directly: the sweep only reaches the last 100 messages.
+      await clearControls(interaction.message).catch(() => {});
+      await cleanThreadButtons(starterMsg.channel, card);
     } catch (err) {
       console.error('Embed edit failed:', err.message);
       return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
@@ -362,7 +362,7 @@ async function handleButton(interaction) {
         return interaction.reply({ content: '🚫 This request has already been finalized and cannot be modified.', flags: MessageFlags.Ephemeral });
       }
       // A leftover menu must not confirm a proof that Ops already rejected.
-      if (stage === 'confirm' && record.status === 'REJECTED_BY_OPS') {
+      if (stage === 'confirm' && action === 'yes' && record.status === 'REJECTED_BY_OPS') {
         try { await clearControls(message); } catch (e) { }
         return interaction.reply({ content: '🚫 This proof was already rejected. Sales needs to send it again.', flags: MessageFlags.Ephemeral });
       }

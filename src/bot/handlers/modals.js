@@ -7,6 +7,7 @@ const {
   splitTableCard,
   updateCard,
   quote,
+  salesNote,
   COLORS,
   STAGE1_CARDS,
 } = require('../messages');
@@ -181,7 +182,7 @@ async function postProof(channel, buildCard, photoLinks, notes) {
     await channel.send(buildCard());
   } catch (err) {
     console.error('Proof card not posted:', err.message);
-    if (notes) content = `${quote(notes).slice(0, 1999 - photoLinks.length)}\n${photoLinks}`;
+    if (notes) content = `${salesNote(notes).slice(0, 1999 - photoLinks.length)}\n${photoLinks}`;
   }
   return channel.send({ content, allowedMentions: { parse: [] } });
 }
@@ -255,26 +256,25 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
 
   const proofMsg = await postProof(starterMsg.channel, () => action === 'RESOLVED'
     ? splitTableCard(finalResolutions, userName, department, notes)
-    : updateCard({ color: COLORS.orange, title: `📸 ${action} proof`, text: notes && quote(notes), by: userName }),
+    : updateCard({ color: COLORS.orange, title: `📸 ${action} proof`, text: notes && salesNote(notes), by: userName }),
   proofContent, notes);
   const statusLine = `📸 **${userName}** prompted **${action}**${splitSummary} from **${department}** — ${date}, ${time}\n[📎 View proof (${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''})](${proofMsg.url})${notes ? `\n> ${notes}` : ''}\n⏳ Awaiting Ops confirmation`;
   const updatedEmbed = buildStatusEmbed(embed, statusLine);
 
   try {
     await starterMsg.edit({ embeds: [updatedEmbed], components: [] });
-    try { await clearControls(interaction.message); } catch (e) { }
   } catch (err) {
     console.error('Embed edit failed:', err.message);
     return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
   }
 
-  await cleanThreadButtons(starterMsg.channel);
-
-  await starterMsg.channel.send(updateCard({
+  const card = await starterMsg.channel.send(updateCard({
     color: COLORS.orange, title: '🟠 Waiting for Ops', ping: opsRoleMention(),
     text: 'check the proof above.', by: userName,
     rows: [confirmationRow(submissionId), opsNoteRow(submissionId)],
   }));
+  try { await clearControls(interaction.message); } catch (e) { }
+  await cleanThreadButtons(starterMsg.channel, card);
 
   return interaction.editReply({
     content: `✅ **${action}** proof submitted with ${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''}. Ops will review and confirm.`,
@@ -328,7 +328,7 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
   }
 
   const proofMsg = await postProof(starterMsg.channel, () => updateCard({
-    color: COLORS.yellow, title: `📸 ${action} proof (Sunday)`, text: notes && quote(notes), by: userName,
+    color: COLORS.yellow, title: `📸 ${action} proof (Sunday)`, text: notes && salesNote(notes), by: userName,
   }), proofContent, notes);
 
   if (action === 'TRANSFERRED') {
@@ -342,15 +342,14 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
       return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
     }
 
-    await cleanThreadButtons(starterMsg.channel);
-
-    await starterMsg.channel.send(updateCard({
+    const card = await starterMsg.channel.send(updateCard({
       ...STAGE1_CARDS.TRANSFERRED,
       ping: salesRoleMention(),
       text: 'choose what happened to the items when ready.',
       by: userName,
       rows: [stage2SalesRow(submissionId), opsNoteRow(submissionId)],
     }));
+    await cleanThreadButtons(starterMsg.channel, card);
 
     return interaction.deleteReply();
 
