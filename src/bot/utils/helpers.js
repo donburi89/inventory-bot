@@ -1,4 +1,4 @@
-const { MessageFlags, ComponentType, RESTJSONErrorCodes } = require('discord.js');
+const { MessageFlags, ComponentType } = require('discord.js');
 const { client } = require('../discord-client');
 const { getThread } = require('../../services/supabase');
 const { requestCard } = require('../messages');
@@ -53,7 +53,8 @@ async function fetchRequest(interaction, submissionId) {
  * Redraws the card at the top of the post. Posts from before the cards have an embed there:
  * clearing content and embeds turns it into a card.
  */
-function editRequestCard(starterMsg, record, status, rows) {
+async function editRequestCard(starterMsg, record, status, rows) {
+  if (starterMsg.channel.archived) await starterMsg.channel.setArchived(false); // Discord refuses edits in an archived post
   return starterMsg.edit({ content: null, embeds: [], ...requestCard(record, status, rows) });
 }
 
@@ -66,28 +67,28 @@ async function announceInThread(message, card) {
 }
 
 /**
- * Ends a step: deletes its card, so only the current step has a menu. Cards without a menu (proof,
- * split table, notes) stay, and so does the text of messages from before the cards.
+ * Ends a step: removes the menu and buttons from its message. The text stays, so the post shows who
+ * did what and when.
  */
 async function clearControls(message) {
-  if (message.id === message.channelId) return; // the request itself: never delete it, editRequestCard redraws it
+  if (message.id === message.channelId) return; // the request itself: editRequestCard redraws it
   if (!message.flags?.has(MessageFlags.IsComponentsV2)) return message.edit({ components: [] });
-  const isRow = (c) => c.type === ComponentType.ActionRow;
-  if (!message.components.some(c => isRow(c) || c.components?.some(isRow))) return;
-  return message.delete().catch(err => {
-    if (err.code !== RESTJSONErrorCodes.UnknownMessage) throw err; // already deleted
-  });
+  const card = message.components[0].toJSON();
+  const components = card.components.filter(c => c.type !== ComponentType.ActionRow);
+  if (components.length === card.components.length) return;
+  return message.edit({ components: [{ ...card, components }] });
 }
 
 /**
- * Sweeps the thread and ends the steps of past bot messages, except `current`: the new step's card,
- * posted first so there is still a menu if posting it fails.
+ * Sweeps the thread and ends the steps of bot messages older than `current`: the new step's card,
+ * posted first so there is still a menu if posting it fails. Newer cards stay: when two people act
+ * at the same moment, each sweep would otherwise clear the other's card and leave no menu.
  */
 async function cleanThreadButtons(channel, current) {
   try {
     const msgs = await channel.messages.fetch({ limit: 100 });
     for (const msg of msgs.values()) {
-      if (msg.author.bot && msg.components.length > 0 && msg.id !== current?.id) {
+      if (msg.author.bot && msg.components.length > 0 && (!current || BigInt(msg.id) < BigInt(current.id))) {
         await clearControls(msg).catch(() => {});
       }
     }

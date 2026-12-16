@@ -203,7 +203,7 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
   }
   // Another person's proof is with Ops: replacing it now could get the wrong numbers confirmed.
   if (record.status?.endsWith('_PENDING') && record.pending_by !== userName) {
-    return interaction.editReply({ content: `⚠️ **${record.pending_by}** already sent proof for this request. Please wait for Ops to check it.` });
+    return interaction.editReply({ content: `⚠️ **${record.pending_by}** already sent proof for this request. Please wait for Ops to check it. If Ops has no Confirm menu, ask **${record.pending_by}** to send it again.` });
   }
 
   const { department } = record;

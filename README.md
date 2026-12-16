@@ -60,7 +60,7 @@ Set in Railway under the service's **Variables** tab, not in a file. Changing a 
 ### Logs, restarts, rollbacks
 - **Logs**: service → **Deployments** → pick a deployment → **View logs**. A healthy start prints `🚀 Server running at ...`.
 - **Restart**: on the active deployment, use **Restart** (no rebuild).
-- **Roll back**: on an earlier successful deployment, use **Redeploy** / **Rollback**.
+- **Roll back**: on an earlier successful deployment, use **Redeploy** / **Rollback**. Don't go back to a version from before the dropdowns (2026-12-16): it can't read posts with the new cards, so those requests get stuck. Fix forward instead.
 
 If the bot is down, follow [EMERGENCY_GUIDE.md](EMERGENCY_GUIDE.md) for manual logbook operation.
 

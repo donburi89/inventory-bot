@@ -1,4 +1,4 @@
-const { ChannelType, MessageFlags, RESTJSONErrorCodes } = require('discord.js');
+const { ChannelType, MessageFlags } = require('discord.js');
 const { client }      = require('./discord-client');
 const { handleButton, handleModalSubmit } = require('./interactions');
 const { requestCard, stage1OpsRow, stage1SundaySalesRow, opsNoteRow } = require('./messages');
@@ -60,9 +60,10 @@ async function resetMenu(message, editedBefore) {
   try {
     const fresh = await message.fetch(true);
     if (fresh.editedTimestamp !== editedBefore) return;
-    if (fresh.components.length > 0) await fresh.edit({ components: fresh.components });
+    if (fresh.components.length === 0) return;
+    if (message.channel.archived) await message.channel.setArchived(false); // Discord refuses edits in an archived post
+    await fresh.edit({ components: fresh.components });
   } catch (err) {
-    if (err.code === RESTJSONErrorCodes.UnknownMessage) return; // the step is done, its card was deleted
     console.error('Menu reset failed:', err.message || err);
   }
 }
@@ -89,7 +90,7 @@ function processSubmission(payload) {
   submissionLocks.set(submissionId, next);
   next.finally(() => {
     if (submissionLocks.get(submissionId) === next) submissionLocks.delete(submissionId);
-  });
+  }).catch(() => {}); // the caller handles the error; unhandled here it would crash the process
   return next;
 }
 

@@ -27,7 +27,7 @@ Permissions are strictly enforced based on department.
 *   **Top card:** the request itself, with the items, notes and current status.
 *   **Coloured cards below it:** one for each update. The name and date are on the last line.
 *   **Dropdown:** there is only one in the post. For a new request, or one that is back to PENDING, it is on the top card. After that, it is on the latest step card. Each choice explains what it does.
-*   **Old step cards disappear:** when a step is done, its card is deleted. Proof photos, split tables and Ops notes always stay.
+*   **Finished steps stay readable:** when a step is done, its card loses its dropdown but stays in the post, so you can see who did what and when.
 *   **Tags:** the card tags the team that has to act next (Sales or Operations).
 
 **Card colours**
@@ -58,6 +58,7 @@ Operations chooses a status from the dropdown (e.g., Transferred / TechTime).
 *   **Sales:** Choose SOLD, RETURNED or SPLIT from the dropdown & upload photo proof. **Awaits Ops approval.**
 *   **Split:** type how many were sold and returned for each item, then press **Upload Proof to Finish**. With more than 5 items, press **Continue** to fill in the next ones first. Ops sees the numbers as a table.
 *   **Proof rejected?** Sales is tagged. Check the proof and send it again from the new card.
+*   **Sent the wrong proof?** Ask Operations to choose **Cancel**, then send it again.
 *   **Other Depts:** Ops handles resolution directly.
 
 4️⃣ **Final Step**

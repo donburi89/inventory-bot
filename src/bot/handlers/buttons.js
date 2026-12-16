@@ -314,7 +314,8 @@ async function handleConfirm(interaction, action, submissionId) {
       // A new message, not an edit: edits don't notify Sales.
       const card = await starterMsg.channel.send(updateCard({
         color: COLORS.red, title: '❌ Proof rejected', ping: salesRoleMention(),
-        text: 'check the proof and send it again.', by: userName, rows: [stage2SalesRow(submissionId)],
+        text: 'check the proof and send it again.', by: userName,
+        rows: [stage2SalesRow(submissionId), opsNoteRow(submissionId)],
       }));
 
       // Clear this one directly: the sweep only reaches the last 100 messages.
@@ -362,8 +363,7 @@ async function handleButton(interaction) {
       }
       // A leftover menu must not confirm a proof that Ops already rejected.
       if (stage === 'confirm' && action === 'yes' && record.status === 'REJECTED_BY_OPS') {
-        try { await clearControls(message); } catch (e) { }
-        return interaction.reply({ content: '🚫 This proof was already rejected. Sales needs to send it again.', flags: MessageFlags.Ephemeral });
+        return interaction.reply({ content: '🚫 This proof was already rejected. Sales needs to send it again. If Sales has no menu, choose **Cancel** again.', flags: MessageFlags.Ephemeral });
       }
     }
   }

@@ -14,7 +14,6 @@ const cell = (value, width) => `\`${String(value).padEnd(width, NBSP)}\``;
 const centerCell = (value, width) =>
   cell(String(value).padStart(Math.ceil((width + String(value).length) / 2), NBSP), width);
 const skuWidth = (items) => Math.max(3, ...items.map(i => String(i.sku).length));
-// Longer names wrap and break the row
 const itemName = (item, max) => escapeMarkdown(shorten(String(item.item_name || ''), max));
 
 // ─── Update cards ─────────────────────────────────────────────────────────────
@@ -60,10 +59,10 @@ const REQUEST_ITEMS_MAX = 1600; // characters; a card can hold 4000 in total
 
 function requestItems(items) {
   const width = skuWidth(items);
-  const lines = [`${cell('SKU', width)} ${centerCell('QTY', 5)} **Item**`];
+  const lines = [`${cell('SKU', width)} ${centerCell('QTY', 5)} **Items (${items.length})**`];
   let used = lines[0].length;
   for (const [index, item] of items.entries()) {
-    const row = `${cell(item.sku, width)} ${centerCell(item.qty, 5)} ${itemName(item, 44)}`;
+    const row = `${cell(item.sku, width)} ${centerCell(item.qty, 5)} ${itemName(item, 100)}`; // a long name wraps; the longest product name has 79
     if (used + row.length > REQUEST_ITEMS_MAX) {
       lines.push(`-# … +${items.length - index} more`);
       break;
