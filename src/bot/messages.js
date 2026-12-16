@@ -1,4 +1,4 @@
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
 
 const FIELD_MAX = 1024; // Discord embed field value character limit
 
@@ -90,44 +90,59 @@ function buildStatusEmbed(originalEmbed, statusLine) {
   return EmbedBuilder.from(originalEmbed).setFields(fields);
 }
 
-// ─── Button rows ──────────────────────────────────────────────────────────────
+// ─── Step menus and buttons ──────────────────────────────────────────────────
+
+// Each option's value is the custom ID its button used to have, so client.js routes a
+// choice exactly like a button press (buttons on older posts still work).
+function stepMenu(submissionId, placeholder, options) {
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId(`menu_${submissionId}`)
+      .setPlaceholder(placeholder)
+      .addOptions(options.map(([action, label, emoji, description]) => ({
+        value: `${action}_${submissionId}`, label, emoji, description,
+      })))
+  );
+}
+
+const FINAL = "Final, can't be undone";
 
 function stage1OpsRow(submissionId) {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`s1_transferred_${submissionId}`).setLabel('TRANSFERRED').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId(`s1_tech_${submissionId}`).setLabel('TECH').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`s1_techtime_${submissionId}`).setLabel('TECHTIME').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`s1_cancelled_${submissionId}`).setLabel('CANCELLED').setStyle(ButtonStyle.Danger)
-  );
+  return stepMenu(submissionId, 'Ops: choose a status…', [
+    ['s1_transferred', 'TRANSFERRED', '🟡', 'Hand the items over'],
+    ['s1_tech',        'TECH',        '🟣', 'Items go to Tech'],
+    ['s1_techtime',    'TECHTIME',    '🔵', 'Items go to TechTime'],
+    ['s1_cancelled',   'CANCELLED',   '🛑', FINAL],
+  ]);
 }
 
 function stage2SalesRow(submissionId) {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`s2_sold_${submissionId}`).setLabel('SOLD').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId(`s2_returned_${submissionId}`).setLabel('RETURNED').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId(`s2_split_${submissionId}`).setLabel('Split').setStyle(ButtonStyle.Secondary)
-  );
+  return stepMenu(submissionId, 'Sales: what happened to the items?', [
+    ['s2_sold',     'SOLD',     '💰', 'All items sold, upload proof'],
+    ['s2_returned', 'RETURNED', '↩️', 'All items returned, upload proof'],
+    ['s2_split',    'SPLIT',    '✂️', 'Some sold, some returned'],
+  ]);
 }
 
 /**
- * Stage 2 buttons for non-Sales departments (Ops, Tech, Management, Warehouse).
+ * Stage 2 menu for non-Sales departments (Ops, Tech, Management, Warehouse).
  * Same SOLD/RETURNED/REPAIRED actions but Ops-driven — no proof modal, no confirmation step.
- * Click = immediate finalisation. Uses 's2ops_' prefix to distinguish from Sales flow.
+ * Choosing = immediate finalisation. Uses 's2ops_' prefix to distinguish from Sales flow.
  */
 function stage2OpsRow(submissionId) {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`s2ops_sold_${submissionId}`).setLabel('SOLD').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId(`s2ops_returned_${submissionId}`).setLabel('RETURNED').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId(`s2ops_repaired_${submissionId}`).setLabel('REPAIRED').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`s2_changestatus_${submissionId}`).setLabel('Change Status').setStyle(ButtonStyle.Danger)
-  );
+  return stepMenu(submissionId, 'Ops: what happened to the items?', [
+    ['s2ops_sold',      'SOLD',          '💰', FINAL],
+    ['s2ops_returned',  'RETURNED',      '↩️', FINAL],
+    ['s2ops_repaired',  'REPAIRED',      '🛠️', FINAL],
+    ['s2_changestatus', 'Change status', '🔄', 'Go back and choose TRANSFERRED, TECH…'],
+  ]);
 }
 
 function confirmationRow(submissionId) {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`confirm_yes_${submissionId}`).setLabel('✅ Confirm').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId(`confirm_no_${submissionId}`).setLabel('❌ Cancel').setStyle(ButtonStyle.Danger)
-  );
+  return stepMenu(submissionId, 'Ops: check the proof…', [
+    ['confirm_yes', 'Confirm', '✅', FINAL],
+    ['confirm_no',  'Cancel',  '❌', 'Reject the proof, Sales sends it again'],
+  ]);
 }
 
 /**

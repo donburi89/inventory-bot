@@ -16,6 +16,12 @@ client.on('interactionCreate', async (interaction) => {
   try {
     // await so a failing handler lands in the catch below instead of crashing the process
     if (interaction.isButton())      return await handleButton(interaction);
+    if (interaction.isStringSelectMenu()) {
+      // A step menu choice carries a button's custom ID (see stepMenu in messages.js).
+      interaction.customId = interaction.values[0];
+      try { return await handleButton(interaction); }
+      finally { await resetMenu(interaction.message); }
+    }
     if (interaction.isModalSubmit()) return await handleModalSubmit(interaction);
   } catch (err) {
     console.error('Interaction error:', err);
@@ -30,6 +36,17 @@ client.on('interactionCreate', async (interaction) => {
     await reply.catch(() => {});
   }
 });
+
+// Discord keeps the last choice selected, and choosing it again sends nothing. Redraw a menu that is
+// still there (popup closed, not allowed, save failed) so the same choice works again.
+async function resetMenu(message) {
+  try {
+    const fresh = await message.fetch(true);
+    if (fresh.components.length > 0) await fresh.edit({ components: fresh.components });
+  } catch (err) {
+    console.error('Menu reset failed:', err.message || err);
+  }
+}
 
 const DISCORD_API_TIMEOUT_MS = 10_000;
 

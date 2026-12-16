@@ -1,6 +1,6 @@
 # 📦 Inventory Discord Bot
 
-A full-stack inventory tracking system with an HTML submission form, Discord bot (forum posts + interactive buttons/modals), Supabase database, and Google Sheets logging.
+A full-stack inventory tracking system with an HTML submission form, Discord bot (forum posts + step dropdowns, buttons and modals), Supabase database, and Google Sheets logging.
 
 > **Status: live in production on [Railway](https://railway.com).** Every push to `main` redeploys automatically. See [Hosting (Railway)](#hosting-railway).
 
@@ -14,7 +14,7 @@ Browser Form  →  POST /api/submit  →  Express Server + Discord Bot  (one Rai
                               ┌────────────┴────────────┐
                               ▼                         ▼
                          Discord Forum              Supabase
-                         (thread + buttons)         (threads table)
+                         (thread + menus)           (threads table)
                                                         │  Database Webhook
                                                         ▼
                                                    Google Sheets
@@ -185,9 +185,9 @@ Open http://localhost:3000 to see the form.
 
 ---
 
-## Button Permission Matrix
+## Step Permission Matrix
 
-| Button | Ops/Management | Sales |
+| Choice | Ops/Management | Sales |
 |---|---|---|
 | TRANSFERRED (Stage 1) | ✅ Direct (no proof) | ✅ Modal required |
 | TECH | ✅ | ❌ |
@@ -209,7 +209,7 @@ PENDING
   ├─ Ops clicks directly ──────────────► TRANSFERRED / TECH / TECHTIME / CANCELLED
   │                                           │
   │                                           ▼
-  │                                      Stage 2 buttons shown
+  │                                      Stage 2 menu shown
   │
   └─ Sales clicks (with proof modal)
         │
@@ -217,7 +217,7 @@ PENDING
    PENDING CONFIRMATION: [ACTION]
         │
         ├─ Ops: Confirm ────────────────► CONFIRMED: [ACTION]  (Sheets updated)
-        └─ Ops: Cancel ─────────────────► Stage 2 buttons restored
+        └─ Ops: Cancel ─────────────────► Stage 2 menu restored
 ```
 
 ---
@@ -238,7 +238,7 @@ inventory-bot/
 │   │   ├── discord-client.js     # Shared Discord client
 │   │   ├── interactions.js       # Routes buttons/modals to handlers/
 │   │   ├── handlers/             # buttons.js, modals.js
-│   │   ├── messages.js           # Embed + button row builders
+│   │   ├── messages.js           # Embed + step menu builders
 │   │   ├── modals.js             # Modal definitions
 │   │   ├── permissions.js        # Role checks
 │   │   ├── thread-title.js       # Thread titles + forum tags

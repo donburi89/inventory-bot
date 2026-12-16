@@ -62,6 +62,7 @@ above each cell. On 9,200 rows, adding a request took an estimated 2 minutes; me
 | # | Goal | Open decision | Status |
 |---|------|---------------|--------|
 | E1 | Simpler split flow for Sales (your idea: use the new Discord components), after the B fixes are live | A: one screen with a dropdown per item (no batches, no typing) · B: number boxes in the existing popups | ⬜ waiting on your choice |
+| E2 | One dropdown per step instead of separate buttons; the post itself keeps its current format | Every step works from the dropdown, closing a popup lets you pick the same choice again, and old buttons on open posts still work | 🟡 on beta, tested with the test bot 2026-12-16 (REQ-018, REQ-019). Not live. Not tested: a user without the right role, the Sunday step |
 
 ## G. Dashboard to replace the LOGBOOK Sheet (approved)
 
@@ -79,7 +80,7 @@ Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order
 - Raise `LOCK_TIMEOUT_MS` in `Code.gs` from 30000 to 300000 as a backup (one line, then release a new version).
 - Automatic check that compares Supabase with the Sheet and repairs differences (two December losses were never explained).
 - Rotate the Sheet webhook secret (the production value is in the public `SETUP_GUIDE.md` and git history) and remove it from the guide.
-- Redesign the forum posts with Components V2, and draw them from the database ("render from DB").
+- One live step message (delete the previous one when a new one is posted) and a forum tag per status.
 - Put the full database schema in the repo (one-time `pg_dump --schema-only`, no Docker) and remove the beta/production drift.
 - Testing setup: `node --test` for the split parser, Sunday mode and button routing; `npm run check:beta` to validate beta IDs; a written beta checklist.
 - Clean shutdown on deploy (SIGTERM) and a `/health` check.
@@ -87,6 +88,7 @@ Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order
 
 ## Declined
 
+- Redesigning the post with Components V2 ("don't change the format too much from the original one").
 - Form access key for the public web form ("we don't need it"). The form and `/api/employees` stay open.
 
 ---
