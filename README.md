@@ -190,12 +190,13 @@ Open http://localhost:3000 to see the form.
 | Choice | Ops/Management | Sales |
 |---|---|---|
 | TRANSFERRED (Stage 1) | ✅ Direct (no proof) | ✅ Modal required |
-| TECH | ✅ | ❌ |
+| TECH (not on Sales requests) | ✅ | ❌ |
 | TECHTIME | ✅ | ❌ |
 | CANCELLED | ✅ | ❌ |
 | SOLD | ❌ | ✅ Modal required |
 | RETURNED | ❌ | ✅ Modal required |
 | REPAIRED | ❌ | ✅ Modal required |
+| SOLD after TECH | ❌ not offered | ❌ |
 | Change Status | ✅ (reverts to Stage 1) | ❌ |
 | Confirm / Cancel | ✅ | ❌ |
 

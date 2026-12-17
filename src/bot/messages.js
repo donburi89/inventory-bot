@@ -151,10 +151,12 @@ function stepMenu(submissionId, placeholder, options) {
 
 const FINAL = "Final, can't be undone";
 
-function stage1OpsRow(submissionId) {
+const isSales = (department) => String(department || '').trim().toLowerCase() === 'sales';
+
+function stage1OpsRow(submissionId, department) {
   return stepMenu(submissionId, 'Ops: choose a status…', [
     ['s1_transferred', 'TRANSFERRED', '🟡', 'Hand the items over'],
-    ['s1_tech',        'TECH',        '🟣', 'Items go to Tech'],
+    ...(isSales(department) ? [] : [['s1_tech', 'TECH', '🟣', 'Items go to Tech']]), // Sales items don't go to Tech
     ['s1_techtime',    'TECHTIME',    '🔵', 'Items go to TechTime'],
     ['s1_cancelled',   'CANCELLED',   '🛑', FINAL],
   ]);
@@ -173,9 +175,9 @@ function stage2SalesRow(submissionId) {
  * Same SOLD/RETURNED/REPAIRED actions but Ops-driven — no proof modal, no confirmation step.
  * Choosing = immediate finalisation. Uses 's2ops_' prefix to distinguish from Sales flow.
  */
-function stage2OpsRow(submissionId) {
+function stage2OpsRow(submissionId, stage1Status) {
   return stepMenu(submissionId, 'Ops: what happened to the items?', [
-    ['s2ops_sold',      'SOLD',          '💰', FINAL],
+    ...(stage1Status === 'TECH' ? [] : [['s2ops_sold', 'SOLD', '💰', FINAL]]), // items back from Tech can't be sold
     ['s2ops_returned',  'RETURNED',      '↩️', FINAL],
     ['s2ops_repaired',  'REPAIRED',      '🛠️', FINAL],
     ['s2_changestatus', 'Change status', '🔄', 'Go back and choose TRANSFERRED, TECH…'],
@@ -221,6 +223,7 @@ module.exports = {
   stage1SundaySalesRow,
   opsNoteRow,
   splitTableCard,
+  isSales,
   updateCard,
   quote,
   salesNote,

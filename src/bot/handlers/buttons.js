@@ -9,6 +9,7 @@ const {
   updateCard,
   COLORS,
   STAGE1_CARDS,
+  isSales,
 } = require('../messages');
 const { stage2ProofModal, sundayProofModal, splitResolveModal, opsNoteModal } = require('../modals');
 const {
@@ -44,9 +45,8 @@ const {
   cleanThreadButtons
 } = require('../utils/helpers');
 
-function pickStage2Row(department, submissionId) {
-  const dept = String(department || '').trim().toLowerCase();
-  return dept === 'sales' ? stage2SalesRow(submissionId) : stage2OpsRow(submissionId);
+function pickStage2Row(department, submissionId, stage1Status) {
+  return isSales(department) ? stage2SalesRow(submissionId) : stage2OpsRow(submissionId, stage1Status);
 }
 
 async function handleOpsNote(interaction, id) {
@@ -75,6 +75,11 @@ async function handleStage1Ops(interaction, action, submissionId) {
     return interaction.editReply({ content: '⚠️ Could not find this request.' });
   }
 
+  // Older posts still show the old menu.
+  if (ACTION === 'TECH' && isSales(record.department)) {
+    return interaction.editReply({ content: '🚫 Sales requests can\'t go to TECH. Choose TECHTIME, TRANSFERRED or CANCELLED.' });
+  }
+
   const statusLine = `🔄 Status updated to **${ACTION}** by **${userName}** (OPS) — ${date}, ${time}`;
 
   // Save first: if this fails, the buttons stay and the user sees an error.
@@ -94,13 +99,12 @@ async function handleStage1Ops(interaction, action, submissionId) {
       rows: [opsNoteRow(submissionId)], // Ops often explain afterwards why it was cancelled
     });
   } else {
-    const isSalesRequest = String(record.department || '').trim().toLowerCase() === 'sales';
     card = await postStepCard(interaction.message, record, statusLine, {
       ...STAGE1_CARDS[ACTION],
-      ping: isSalesRequest ? salesRoleMention() : opsRoleMention(),
+      ping: isSales(record.department) ? salesRoleMention() : opsRoleMention(),
       text: 'choose what happened to the items when ready.',
       by: userName,
-      rows: [pickStage2Row(record.department, submissionId), opsNoteRow(submissionId)],
+      rows: [pickStage2Row(record.department, submissionId, ACTION), opsNoteRow(submissionId)],
     });
   }
 
@@ -123,6 +127,11 @@ async function handleStage2Ops(interaction, action, submissionId) {
   const { starterMsg, record } = await fetchRequest(interaction, submissionId);
   if (!starterMsg) {
     return interaction.editReply({ content: '⚠️ Could not find the original post.' });
+  }
+
+  // Older posts still show SOLD after TECH.
+  if (ACTION === 'SOLD' && record.status === 'TECH') {
+    return interaction.editReply({ content: '🚫 Items back from Tech can\'t be sold. Choose RETURNED or REPAIRED, or Change status.' });
   }
 
   const statusLine = `✅ **CONFIRMED: ${ACTION}** — finalised by **${userName}** (OPS) — ${date}, ${time}`;
@@ -233,7 +242,7 @@ async function handleStage2OpsRevert(interaction, submissionId) {
   }
 
   try {
-    await editRequestCard(starterMsg, record, statusLine, [stage1OpsRow(submissionId), opsNoteRow(submissionId)]);
+    await editRequestCard(starterMsg, record, statusLine, [stage1OpsRow(submissionId, record.department), opsNoteRow(submissionId)]);
     await clearControls(interaction.message);
   } catch (err) {
     console.error('Request card edit failed:', err.message);

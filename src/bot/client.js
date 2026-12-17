@@ -110,7 +110,7 @@ async function doProcessSubmission({ submissionId, date, department, name, items
   const record     = { submission_id: submissionId, department, submitter_name: name, items, notes, created_at: new Date() };
   // On Sundays, add a Sales-only TRANSFERRED button so Sales can proceed without Ops
   const sundayComponents = isSundayMode(department) ? [stage1SundaySalesRow(submissionId)] : [];
-  const components       = [stage1OpsRow(submissionId), ...sundayComponents, opsNoteRow(submissionId)];
+  const components       = [stage1OpsRow(submissionId, department), ...sundayComponents, opsNoteRow(submissionId)];
   const existing   = await getThread(submissionId);
 
   let threadId, messageId;
