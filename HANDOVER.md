@@ -152,7 +152,7 @@ Compared with the live Sheet on the morning of 2026-12-16, up to REQ-3193 (the 2
 | Lines | 9,432 | 9,367 |
 | SOLD lines | 4,751 | 4,736 |
 
-- Items, quantities and statuses match for **every request except 21**, which wait for an answer from Operations: 19 are missing from the Sheet, and REQ-2754 and REQ-3004 differ. They are listed in the Google Sheet "LOGBOOK - Requests for Operations to confirm (Dec 16, 2026)".
+- Items, quantities and statuses match for **every request**. The last 21 open questions (19 requests missing from the Sheet, REQ-2754 and REQ-3004 different) were answered by Operations on 2026-12-17 in the Google Sheet "LOGBOOK - Requests for Operations to confirm (Dec 16, 2026)". Every answer agreed with Supabase, and on 2026-12-18 all 21 were checked in the LOGBOOK row by row: present and correct.
 - About 46 more differ only in a time or name. In about 29 the Sheet lacks the last time or name; in the rest someone seems to have typed over it. Supabase has what the bot recorded.
 - There is no comparison script in the repo. Match by REQ number, then compare SKU, quantity and status.
 
