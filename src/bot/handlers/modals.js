@@ -9,6 +9,7 @@ const {
   salesNote,
   COLORS,
   STAGE1_CARDS,
+  isTrendeNex,
 } = require('../messages');
 const {
   updateThreadStatus,
@@ -208,6 +209,11 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
     try { await clearControls(interaction.message); } catch (e) { }
     return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
   }
+  // RECEIVED comes only from the TrendeNex menu, SOLD/RETURNED/SPLIT only from the Sales menu.
+  if ((action === 'RECEIVED') !== isTrendeNex(record.department)) {
+    try { await clearControls(interaction.message); } catch (e) { }
+    return interaction.editReply({ content: '🚫 This choice doesn\'t fit this request. Use the menu on the latest card.' });
+  }
   // Another person's proof is with Ops: replacing it now could get the wrong numbers confirmed.
   if (record.status?.endsWith('_PENDING') && record.pending_by !== userName) {
     return interaction.editReply({ content: `⚠️ **${record.pending_by}** already sent proof for this request. Please wait for Ops to check it. If Ops has no Confirm menu, ask **${record.pending_by}** to send it again.` });
@@ -271,7 +277,7 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
   const card = await postStepCard(starterMsg, record, statusLine, {
     color: COLORS.orange, title: '🟠 Waiting for Ops', ping: opsRoleMention(),
     text: 'check the proof above.', by: userName,
-    rows: [confirmationRow(submissionId), opsNoteRow(submissionId)],
+    rows: [confirmationRow(submissionId, department), opsNoteRow(submissionId)],
   });
   try { await clearControls(interaction.message); } catch (e) { }
   if (!card) return interaction.editReply({ content: STEP_CARD_MOVED });

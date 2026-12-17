@@ -101,12 +101,14 @@ A **split** is one request where part was sold and part returned.
 | In Supabase | Show as | Meaning |
 |---|---|---|
 | `PENDING` | same | New, Ops hasn't acted |
-| `TRANSFERRED` | same | Items handed over. Open |
+| `TRANSFERRED` | same | Items handed over (for TrendeNex: to the rider). Open |
 | `TRANSFERRED_SUNDAY` | same | Sales took the items on a Sunday, with photo proof. Open. Only appears on Sundays, so none may be visible today |
 | `TECH`, `TECHTIME` | same | With that department. Open |
 | `SOLD_PENDING`, `RETURNED_PENDING`, `RESOLVED_PENDING` | same | Sales sent proof, waiting for Ops to confirm. Open |
-| `REJECTED_BY_OPS` | same | Ops refused the proof, Sales must send it again. Open |
+| `RECEIVED_PENDING` | same | TrendeNex sent proof the items arrived at the store, waiting for Ops. Open |
+| `REJECTED_BY_OPS` | same | Ops refused the proof, the sender (Sales or TrendeNex) must send it again. Open |
 | `CONFIRMED:SOLD`, `CONFIRMED:RETURNED`, `CONFIRMED:REPAIRED` | SOLD, RETURNED, REPAIRED | Final |
+| `CONFIRMED:RECEIVED` | RECEIVED | Final. TrendeNex store has the items. "TrendeTech Inventory" counts neither RECEIVED status; Ops sub-locates the stock by hand |
 | `CONFIRMED:RESOLVED` | separate SOLD and RETURNED lines | Final split. In a history list, call it "Split confirmed" |
 | `CANCELLED` | same | Final |
 

@@ -32,6 +32,8 @@ function hasSalesRole(interaction) {
 
 const opsRoleMention = () => `<@&${process.env.DISCORD_OPS_ROLE_ID}>`;
 const salesRoleMention = () => `<@&${process.env.DISCORD_SALES_ROLE_ID}>`;
+const hasTxRole = (interaction) => interaction.member.roles.cache.has(process.env.DISCORD_TX_ROLE_ID);
+const txRoleMention = () => `<@&${process.env.DISCORD_TX_ROLE_ID}>`;
 
 /**
  * Fetches a request's row and the card at the top of its post.
@@ -121,6 +123,8 @@ module.exports = {
   hasSalesRole,
   opsRoleMention,
   salesRoleMention,
+  hasTxRole,
+  txRoleMention,
   fetchRequest,
   editRequestCard,
   announceInThread,

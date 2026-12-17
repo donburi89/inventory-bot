@@ -118,7 +118,7 @@ If you already have them, skip to step 4E.
    DISCORD_OPS_ROLE_ID=paste_the_number_here
    ```
 4. Do the same for **Management** → `DISCORD_MANAGEMENT_ROLE_ID`
-5. Do the same for **Sales** → `DISCORD_SALES_ROLE_ID`
+5. Do the same for **Sales** → `DISCORD_SALES_ROLE_ID`, and for the **TrendeNex** staff role → `DISCORD_TX_ROLE_ID`
 
 ### 4F. Create the Discord Bot
 1. Go to **https://discord.com/developers/applications**
@@ -294,6 +294,7 @@ DISCORD_FORUM_CHANNEL_ID=123456789012345678
 DISCORD_OPS_ROLE_ID=111222333444555666
 DISCORD_MANAGEMENT_ROLE_ID=222333444555666777
 DISCORD_SALES_ROLE_ID=333444555666777888
+DISCORD_TX_ROLE_ID=444555666777888999
 SUPABASE_URL=https://abcdefghijk.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 APPS_SCRIPT_URL=https://script.google.com/macros/s/ABC.../exec

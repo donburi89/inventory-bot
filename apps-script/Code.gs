@@ -23,7 +23,7 @@ var COL = { ID:1, DATETIME:2, DEPT:3, NAME:4, SKU:5, ITEM_NAME:6, QTY:7, NOTES:8
 
 // Sheet statuses that mean the request is finished. A later webhook carrying a
 // non-final status (it arrived out of order) must not overwrite them.
-var FINAL_SHEET_STATUSES = ['SOLD', 'RETURNED', 'REPAIRED', 'CANCELLED', 'RESOLVED', 'CONFIRMED'];
+var FINAL_SHEET_STATUSES = ['SOLD', 'RETURNED', 'REPAIRED', 'CANCELLED', 'RESOLVED', 'RECEIVED', 'CONFIRMED'];
 
 /**
  * Logs debug info to a 'DEBUG_LOG' sheet. Create this sheet manually or it auto-creates.

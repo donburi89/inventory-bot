@@ -10,6 +10,8 @@ const {
   COLORS,
   STAGE1_CARDS,
   isSales,
+  isTrendeNex,
+  stage2TxRow,
 } = require('../messages');
 const { stage2ProofModal, sundayProofModal, splitResolveModal, opsNoteModal } = require('../modals');
 const {
@@ -36,6 +38,8 @@ const {
   hasSalesRole,
   opsRoleMention,
   salesRoleMention,
+  hasTxRole,
+  txRoleMention,
   fetchRequest,
   editRequestCard,
   announceInThread,
@@ -46,6 +50,7 @@ const {
 } = require('../utils/helpers');
 
 function pickStage2Row(department, submissionId, stage1Status) {
+  if (isTrendeNex(department)) return stage2TxRow(submissionId);
   return isSales(department) ? stage2SalesRow(submissionId) : stage2OpsRow(submissionId, stage1Status);
 }
 
@@ -79,6 +84,13 @@ async function handleStage1Ops(interaction, action, submissionId) {
   if (ACTION === 'TECH' && isSales(record.department)) {
     return interaction.editReply({ content: '🚫 Sales requests can\'t go to TECH. Choose TECHTIME, TRANSFERRED or CANCELLED.' });
   }
+  if (isTrendeNex(record.department) && !['TRANSFERRED', 'CANCELLED'].includes(ACTION)) {
+    return interaction.editReply({ content: '🚫 TrendeNex requests can only be TRANSFERRED or CANCELLED.' });
+  }
+  // Without the role nobody could choose RECEIVED, and the request would be stuck at TRANSFERRED.
+  if (isTrendeNex(record.department) && ACTION === 'TRANSFERRED' && !process.env.DISCORD_TX_ROLE_ID) {
+    return interaction.editReply({ content: '⚠️ The TrendeNex role is not set up in the bot (DISCORD_TX_ROLE_ID), so nobody could confirm receipt. Please tell the admin.' });
+  }
 
   const statusLine = `🔄 Status updated to **${ACTION}** by **${userName}** (OPS) — ${date}, ${time}`;
 
@@ -101,8 +113,9 @@ async function handleStage1Ops(interaction, action, submissionId) {
   } else {
     card = await postStepCard(interaction.message, record, statusLine, {
       ...STAGE1_CARDS[ACTION],
-      ping: isSales(record.department) ? salesRoleMention() : opsRoleMention(),
-      text: 'choose what happened to the items when ready.',
+      ...(isTrendeNex(record.department)
+        ? { ping: txRoleMention(), text: 'choose **RECEIVED** with photo proof when the items arrive.' }
+        : { ping: isSales(record.department) ? salesRoleMention() : opsRoleMention(), text: 'choose what happened to the items when ready.' }),
       by: userName,
       rows: [pickStage2Row(record.department, submissionId, ACTION), opsNoteRow(submissionId)],
     });
@@ -129,6 +142,9 @@ async function handleStage2Ops(interaction, action, submissionId) {
     return interaction.editReply({ content: '⚠️ Could not find the original post.' });
   }
 
+  if (isTrendeNex(record.department)) {
+    return interaction.editReply({ content: '🚫 TrendeNex requests now close with RECEIVED from TrendeNex. Choose **Change status**, then **TRANSFERRED**, to tag them.' });
+  }
   // Older posts still show SOLD after TECH.
   if (ACTION === 'SOLD' && record.status === 'TECH') {
     return interaction.editReply({ content: '🚫 Items back from Tech can\'t be sold. Choose RETURNED or REPAIRED, or Change status.' });
@@ -200,6 +216,13 @@ async function handleContinueSplit(interaction, customId) {
 
 async function handleSplitProof(interaction, submissionId) {
   return interaction.showModal(stage2ProofModal(submissionId, 'RESOLVED'));
+}
+
+async function handleTxReceived(interaction, submissionId) {
+  if (!hasTxRole(interaction)) {
+    return interaction.reply({ content: '🚫 Only TrendeNex can confirm that the items arrived.', flags: MessageFlags.Ephemeral });
+  }
+  return interaction.showModal(stage2ProofModal(submissionId, 'RECEIVED'));
 }
 
 async function handleStage2SalesProof(interaction, action, submissionId) {
@@ -331,11 +354,12 @@ async function handleConfirm(interaction, action, submissionId) {
       return interaction.editReply({ content: '⚠️ Could not update the post. Please try again.' });
     }
 
-    // A new message, not an edit: edits don't notify Sales.
+    // A new message, not an edit: edits don't notify the sender.
+    const tx = isTrendeNex(record.department);
     const card = await postStepCard(starterMsg, record, statusLine, {
-      color: COLORS.red, title: '❌ Proof rejected', ping: salesRoleMention(),
+      color: COLORS.red, title: '❌ Proof rejected', ping: tx ? txRoleMention() : salesRoleMention(),
       text: 'check the proof and send it again.', by: userName,
-      rows: [stage2SalesRow(submissionId), opsNoteRow(submissionId)],
+      rows: [tx ? stage2TxRow(submissionId) : stage2SalesRow(submissionId), opsNoteRow(submissionId)],
     });
 
     // Clear this one directly: the sweep only reaches the last 100 messages.
@@ -379,7 +403,7 @@ async function handleButton(interaction) {
       }
       // A leftover menu must not confirm a proof that Ops already rejected.
       if (stage === 'confirm' && action === 'yes' && record.status === 'REJECTED_BY_OPS') {
-        return interaction.reply({ content: '🚫 This proof was already rejected. Sales needs to send it again. If Sales has no menu, choose **Cancel** again.', flags: MessageFlags.Ephemeral });
+        return interaction.reply({ content: '🚫 This proof was already rejected. The sender needs to send it again. If they have no menu, choose **Cancel** again.', flags: MessageFlags.Ephemeral });
       }
     }
   }
@@ -407,6 +431,10 @@ async function handleButton(interaction) {
 
   if (stage === 's2' && ['sold', 'returned'].includes(action)) {
     return handleStage2SalesProof(interaction, action, submissionId);
+  }
+
+  if (stage === 'tx' && action === 'received') {
+    return handleTxReceived(interaction, submissionId);
   }
 
   if (stage === 's2' && action === 'changestatus') {

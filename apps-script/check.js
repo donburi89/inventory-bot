@@ -125,6 +125,14 @@ scenario('wrong ?secret= is refused and writes nothing', () => {
   assert.strictEqual(statuses(s, 'REQ-1').length, 0);
 });
 
+scenario('TrendeNex: a late RECEIVED_PENDING does not undo RECEIVED', () => {
+  const s = makeSheet([]); const post = load(s);
+  post('INSERT', rec('REQ-1', 'PENDING', { department: 'TrendeNex' }));
+  post('UPDATE', rec('REQ-1', 'CONFIRMED:RECEIVED', { department: 'TrendeNex' }), rec('REQ-1', 'RECEIVED_PENDING'));
+  post('UPDATE', rec('REQ-1', 'RECEIVED_PENDING', { department: 'TrendeNex' }), rec('REQ-1', 'TRANSFERRED'));
+  assert.deepStrictEqual(statuses(s, 'REQ-1'), ['RECEIVED', 'RECEIVED']);
+});
+
 scenario('WEBHOOK_SECRET not set: even a call without ?secret= is refused', () => {
   const s = makeSheet([]); const post = load(s, { scriptSecret: null });
   assert.deepStrictEqual(post('INSERT', rec('REQ-1', 'PENDING'), null, undefined), { error: 'Unauthorized' });

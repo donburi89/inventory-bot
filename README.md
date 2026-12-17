@@ -50,7 +50,7 @@ Set in Railway under the service's **Variables** tab, not in a file. Changing a 
 | `DISCORD_TOKEN` | Bot login |
 | `DISCORD_GUILD_ID` | Your server |
 | `DISCORD_FORUM_CHANNEL_ID` | Forum channel where submissions are posted |
-| `DISCORD_OPS_ROLE_ID`, `DISCORD_MANAGEMENT_ROLE_ID`, `DISCORD_SALES_ROLE_ID` | Button permissions |
+| `DISCORD_OPS_ROLE_ID`, `DISCORD_MANAGEMENT_ROLE_ID`, `DISCORD_SALES_ROLE_ID`, `DISCORD_TX_ROLE_ID` | Button permissions (TX = TrendeNex staff) |
 | `DISCORD_TAG_PENDING_ID`, `DISCORD_TAG_SALES_ID`, `DISCORD_TAG_TECH_ID`, `DISCORD_TAG_TECHTIME_ID`, `DISCORD_TAG_DONE_ID` | Forum tags per status |
 | `DISCORD_ADMIN_USER_IDS` | Comma-separated users who get admin DMs |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Database |
@@ -98,6 +98,7 @@ In Discord: **Settings → Advanced → Developer Mode ON**
   - `DISCORD_OPS_ROLE_ID`
   - `DISCORD_MANAGEMENT_ROLE_ID`
   - `DISCORD_SALES_ROLE_ID`
+  - `DISCORD_TX_ROLE_ID`
 
 ---
 

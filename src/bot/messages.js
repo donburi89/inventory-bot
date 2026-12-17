@@ -152,8 +152,16 @@ function stepMenu(submissionId, placeholder, options) {
 const FINAL = "Final, can't be undone";
 
 const isSales = (department) => String(department || '').trim().toLowerCase() === 'sales';
+// TrendeNex is a store outside the office: Ops hands the items to a rider, the store confirms receipt.
+const isTrendeNex = (department) => String(department || '').trim().toLowerCase() === 'trendenex';
 
 function stage1OpsRow(submissionId, department) {
+  if (isTrendeNex(department)) {
+    return stepMenu(submissionId, 'Ops: choose a status…', [
+      ['s1_transferred', 'TRANSFERRED', '🟡', 'Handed to the rider'],
+      ['s1_cancelled',   'CANCELLED',   '🛑', FINAL],
+    ]);
+  }
   return stepMenu(submissionId, 'Ops: choose a status…', [
     ['s1_transferred', 'TRANSFERRED', '🟡', 'Hand the items over'],
     ...(isSales(department) ? [] : [['s1_tech', 'TECH', '🟣', 'Items go to Tech']]), // Sales items don't go to Tech
@@ -167,6 +175,13 @@ function stage2SalesRow(submissionId) {
     ['s2_sold',     'SOLD',     '💰', 'All items sold, upload proof'],
     ['s2_returned', 'RETURNED', '↩️', 'All items returned, upload proof'],
     ['s2_split',    'SPLIT',    '✂️', 'Some sold, some returned'],
+  ]);
+}
+
+function stage2TxRow(submissionId) {
+  return stepMenu(submissionId, 'TrendeNex: did the items arrive?', [
+    ['tx_received', 'RECEIVED', '📦', 'Items arrived, upload proof'],
+    ['s2_changestatus', 'Change status', '🔄', 'Ops: go back and choose TRANSFERRED or CANCELLED'],
   ]);
 }
 
@@ -184,10 +199,10 @@ function stage2OpsRow(submissionId, stage1Status) {
   ]);
 }
 
-function confirmationRow(submissionId) {
+function confirmationRow(submissionId, department) {
   return stepMenu(submissionId, 'Ops: check the proof…', [
     ['confirm_yes', 'Confirm', '✅', FINAL],
-    ['confirm_no',  'Cancel',  '❌', 'Reject the proof, Sales sends it again'],
+    ['confirm_no',  'Cancel',  '❌', `Reject the proof, ${isTrendeNex(department) ? 'TrendeNex' : 'Sales'} sends it again`],
   ]);
 }
 
@@ -224,6 +239,8 @@ module.exports = {
   opsNoteRow,
   splitTableCard,
   isSales,
+  isTrendeNex,
+  stage2TxRow,
   updateCard,
   quote,
   salesNote,
