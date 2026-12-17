@@ -38,6 +38,8 @@ const {
   fetchRequest,
   editRequestCard,
   announceInThread,
+  postStepCard,
+  STEP_CARD_MOVED,
   clearControls,
   cleanThreadButtons
 } = require('../utils/helpers');
@@ -85,22 +87,24 @@ async function handleStage1Ops(interaction, action, submissionId) {
     return interaction.editReply({ content: '⚠️ Could not update the post. Please try again.' });
   }
 
+  let card;
   if (isTerminal) {
-    await announceInThread(interaction.message, updateCard({
+    card = await postStepCard(interaction.message, record, statusLine, {
       color: COLORS.grey, title: '🛑 CANCELLED', text: 'This request is closed.', by: userName,
       rows: [opsNoteRow(submissionId)], // Ops often explain afterwards why it was cancelled
-    }));
+    });
   } else {
     const isSalesRequest = String(record.department || '').trim().toLowerCase() === 'sales';
-    await interaction.message.channel.send(updateCard({
+    card = await postStepCard(interaction.message, record, statusLine, {
       ...STAGE1_CARDS[ACTION],
       ping: isSalesRequest ? salesRoleMention() : opsRoleMention(),
       text: 'choose what happened to the items when ready.',
       by: userName,
       rows: [pickStage2Row(record.department, submissionId), opsNoteRow(submissionId)],
-    }));
+    });
   }
 
+  if (!card) return interaction.editReply({ content: STEP_CARD_MOVED });
   return interaction.deleteReply();
 }
 
@@ -133,11 +137,12 @@ async function handleStage2Ops(interaction, action, submissionId) {
     console.error('Request card edit failed (request already saved as final):', err.message);
   }
 
-  const card = await announceInThread(interaction.message, updateCard({
+  const card = await postStepCard(starterMsg, record, statusLine, {
     color: COLORS.green, title: `✅ ${ACTION} confirmed`, text: 'This request is closed.', by: userName,
     rows: [opsNoteRow(submissionId)],
-  }));
+  });
 
+  if (!card) return interaction.editReply({ content: STEP_CARD_MOVED });
   await cleanThreadButtons(starterMsg.channel, card);
   return interaction.deleteReply();
 }
@@ -292,14 +297,15 @@ async function handleConfirm(interaction, action, submissionId) {
       console.error('Request card edit failed (request already saved as final):', err.message);
     }
 
-    const card = await announceInThread(interaction.message, updateCard({
+    const card = await postStepCard(starterMsg, record, statusLine, {
       color: COLORS.green,
       title: `✅ ${confirmedStatus === 'RESOLVED' ? 'Split' : confirmedStatus} confirmed`,
       text: `Proof sent by **${escapeMarkdown(originalSubmitter)}**. This request is closed.`,
       by: userName,
       rows: [opsNoteRow(submissionId)],
-    }));
+    });
 
+    if (!card) return interaction.editReply({ content: STEP_CARD_MOVED });
     await cleanThreadButtons(starterMsg.channel, card);
     return interaction.deleteReply();
   }
@@ -311,21 +317,22 @@ async function handleConfirm(interaction, action, submissionId) {
 
     try {
       await editRequestCard(starterMsg, record, statusLine);
-      // A new message, not an edit: edits don't notify Sales.
-      const card = await starterMsg.channel.send(updateCard({
-        color: COLORS.red, title: '❌ Proof rejected', ping: salesRoleMention(),
-        text: 'check the proof and send it again.', by: userName,
-        rows: [stage2SalesRow(submissionId), opsNoteRow(submissionId)],
-      }));
-
-      // Clear this one directly: the sweep only reaches the last 100 messages.
-      await clearControls(interaction.message).catch(() => {});
-      await cleanThreadButtons(starterMsg.channel, card);
     } catch (err) {
       console.error('Request card edit failed:', err.message);
       return interaction.editReply({ content: '⚠️ Could not update the post. Please try again.' });
     }
 
+    // A new message, not an edit: edits don't notify Sales.
+    const card = await postStepCard(starterMsg, record, statusLine, {
+      color: COLORS.red, title: '❌ Proof rejected', ping: salesRoleMention(),
+      text: 'check the proof and send it again.', by: userName,
+      rows: [stage2SalesRow(submissionId), opsNoteRow(submissionId)],
+    });
+
+    // Clear this one directly: the sweep only reaches the last 100 messages.
+    await clearControls(interaction.message).catch(() => {});
+    if (!card) return interaction.editReply({ content: STEP_CARD_MOVED });
+    await cleanThreadButtons(starterMsg.channel, card);
     return interaction.deleteReply();
   }
 }

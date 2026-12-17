@@ -144,16 +144,12 @@ async function saveResolutionDraft(submissionId, userId, entries, batchIndex) {
   
   let draft = data?.resolutions_draft;
   
-  if (batchIndex === 1 || !draft) {
-    draft = { user_id: userId, started_at: new Date().toISOString(), entries: [] };
-  }
+  // Checked before batch 1 restarts anything: starting a split must not wipe someone else's.
+  const othersRecent = draft?.user_id && draft.user_id !== userId
+    && Date.now() - new Date(draft.started_at).getTime() < 10 * 60 * 1000;
+  if (othersRecent) throw new Error('Someone else started a split on this request in the last 10 minutes. Please try again later.');
   
-  if (draft.user_id && draft.user_id !== userId) {
-    const startedAt = new Date(draft.started_at).getTime();
-    if (Date.now() - startedAt < 10 * 60 * 1000) {
-      throw new Error(`Currently being split by another user.`);
-    }
-    // Reclaim stale draft
+  if (!draft || batchIndex === 1 || draft.user_id !== userId) {
     draft = { user_id: userId, started_at: new Date().toISOString(), entries: [] };
   }
   

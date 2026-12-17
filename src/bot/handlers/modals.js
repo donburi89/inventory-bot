@@ -31,6 +31,8 @@ const {
   fetchRequest,
   editRequestCard,
   announceInThread,
+  postStepCard,
+  STEP_CARD_MOVED,
   clearControls,
   cleanThreadButtons
 } = require('../utils/helpers');
@@ -75,8 +77,13 @@ async function handleSplitModal(interaction, customId, userName, date, time) {
 
     const totalParsed = sold + returned;
     const expectedQty = Number(skuData.qty) || 0;
+    // With words, each number must come right before Sold or Returned, as in the prefilled text:
+    // "Sold 3 Returned 0" or "Returned: 3, Sold: 0" would otherwise be read the wrong way round.
+    const typed = (rawInput.match(/\d+/g) || []).length;
+    const matched = Boolean(sMatch) + Boolean(rMatch);
+    const unclear = /[a-z]/i.test(rawInput) ? matched === 0 || typed !== matched : typed > 2;
 
-    if (totalParsed !== expectedQty) {
+    if (unclear || totalParsed !== expectedQty) {
       errorSkuIndices.add(idx);
     } else {
       entries.push({ sku: skuData.sku, item_name: skuData.item_name || '', sold, returned });
@@ -97,7 +104,7 @@ async function handleSplitModal(interaction, customId, userName, date, time) {
     const row = new ActionRowBuilder().addComponents(retryBtn);
 
     return interaction.editReply({
-      content: `⚠️ **Quantities don't add up for batch ${batchIndex}/${batchTotal}**\n\n${errorLines.join('\n')}\n\nClick below to re-open the form and fix the highlighted items.`,
+      content: `⚠️ **Some lines don't add up or are unclear (batch ${batchIndex}/${batchTotal})**\n\n${errorLines.join('\n')}\n\nWrite each line like \`2 Sold, 1 Returned\`. Click below to re-open the form and fix these items.`,
       components: [row],
     });
   }
@@ -261,12 +268,13 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
     return interaction.editReply({ content: '⚠️ Could not update the post. Please try again.' });
   }
 
-  const card = await starterMsg.channel.send(updateCard({
+  const card = await postStepCard(starterMsg, record, statusLine, {
     color: COLORS.orange, title: '🟠 Waiting for Ops', ping: opsRoleMention(),
     text: 'check the proof above.', by: userName,
     rows: [confirmationRow(submissionId), opsNoteRow(submissionId)],
-  }));
+  });
   try { await clearControls(interaction.message); } catch (e) { }
+  if (!card) return interaction.editReply({ content: STEP_CARD_MOVED });
   await cleanThreadButtons(starterMsg.channel, card);
 
   return interaction.editReply({
@@ -331,13 +339,14 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
       return interaction.editReply({ content: '⚠️ Could not update the post. Please try again.' });
     }
 
-    const card = await starterMsg.channel.send(updateCard({
+    const card = await postStepCard(starterMsg, record, statusLine, {
       ...STAGE1_CARDS.TRANSFERRED,
       ping: salesRoleMention(),
       text: 'choose what happened to the items when ready.',
       by: userName,
       rows: [stage2SalesRow(submissionId), opsNoteRow(submissionId)],
-    }));
+    });
+    if (!card) return interaction.editReply({ content: STEP_CARD_MOVED });
     await cleanThreadButtons(starterMsg.channel, card);
 
     return interaction.deleteReply();

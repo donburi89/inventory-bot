@@ -1,7 +1,7 @@
 const { MessageFlags, ComponentType } = require('discord.js');
 const { client } = require('../discord-client');
 const { getThread } = require('../../services/supabase');
-const { requestCard } = require('../messages');
+const { requestCard, updateCard } = require('../messages');
 
 function formatDateTime() {
   const now = new Date();
@@ -67,6 +67,23 @@ async function announceInThread(message, card) {
 }
 
 /**
+ * Posts the next step's card. If Discord refuses it, the card's dropdown and buttons go on the request at
+ * the top instead, so a request is never left with no way forward. Returns the posted card, or null:
+ * then nobody was tagged, so the caller tells the person who acted (STEP_CARD_MOVED). If the request
+ * can't be edited either, the error is thrown and the person sees it.
+ */
+async function postStepCard(starterMsg, record, status, card) {
+  try {
+    return await starterMsg.channel.send(updateCard(card));
+  } catch (err) {
+    console.error('Step card failed, its controls go on the request instead:', err.message || err);
+    await editRequestCard(starterMsg, record, status, card.rows);
+    return null;
+  }
+}
+const STEP_CARD_MOVED = '⚠️ Saved, but Discord refused the new card, so its menu and buttons are on the request at the top. Nobody was tagged: please let the next person know.';
+
+/**
  * Ends a step: removes the menu and buttons from its message. The text stays, so the post shows who
  * did what and when.
  */
@@ -107,6 +124,8 @@ module.exports = {
   fetchRequest,
   editRequestCard,
   announceInThread,
+  postStepCard,
+  STEP_CARD_MOVED,
   clearControls,
   cleanThreadButtons
 };

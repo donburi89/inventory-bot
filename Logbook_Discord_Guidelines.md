@@ -56,7 +56,7 @@ Operations chooses a status from the dropdown (e.g., Transferred / TechTime).
 
 3️⃣ **Resolution Stage**
 *   **Sales:** Choose SOLD, RETURNED or SPLIT from the dropdown & upload photo proof. **Awaits Ops approval.**
-*   **Split:** type how many were sold and returned for each item, then press **Upload Proof to Finish**. With more than 5 items, press **Continue** to fill in the next ones first. Ops sees the numbers as a table.
+*   **Split:** type how many were sold and returned for each item, like `2 Sold, 1 Returned`, then press **Upload Proof to Finish**. With more than 5 items, press **Continue** to fill in the next ones first. Ops sees the numbers as a table.
 *   **Proof rejected?** Sales is tagged. Check the proof and send it again from the new card.
 *   **Sent the wrong proof?** Ask Operations to choose **Cancel**, then send it again.
 *   **Other Depts:** Ops handles resolution directly.
