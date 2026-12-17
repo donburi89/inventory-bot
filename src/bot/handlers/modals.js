@@ -64,8 +64,9 @@ async function handleSplitModal(interaction, customId, userName, date, time) {
     previousValues[idx] = rawInput;
 
     let sold = 0, returned = 0;
-    const sMatch = rawInput.match(/(\d+)\s*[sS](?:old)?/);
-    const rMatch = rawInput.match(/(\d+)\s*[rR](?:eturned)?/);
+    // Whole words only: the S of "Same" or the R of "Repair" is not Sold or Returned.
+    const sMatch = rawInput.match(/(\d+)\s*s(?:old)?\b/i);
+    const rMatch = rawInput.match(/(\d+)\s*r(?:eturned)?\b/i);
 
     if (sMatch || rMatch) {
       if (sMatch) sold = parseInt(sMatch[1], 10);
@@ -213,6 +214,10 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
   if ((action === 'RECEIVED') !== isTrendeNex(record.department)) {
     try { await clearControls(interaction.message); } catch (e) { }
     return interaction.editReply({ content: '🚫 This choice doesn\'t fit this request. Use the menu on the latest card.' });
+  }
+  // A popup opened before Ops chose Change status must not skip TRANSFERRED.
+  if (action === 'RECEIVED' && !['TRANSFERRED', 'REJECTED_BY_OPS', 'RECEIVED_PENDING'].includes(record.status)) {
+    return interaction.editReply({ content: '🚫 This request is no longer waiting for TrendeNex. Nothing was saved.' });
   }
   // Another person's proof is with Ops: replacing it now could get the wrong numbers confirmed.
   if (record.status?.endsWith('_PENDING') && record.pending_by !== userName) {
