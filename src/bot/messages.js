@@ -57,13 +57,13 @@ function updateCard({ color, title, text = '', ping = '', by, rows = [] }) {
 
 const REQUEST_ITEMS_MAX = 1600; // characters; a card can hold 4000 in total
 
-function requestItems(items) {
+function requestItems(items, max) {
   const width = skuWidth(items);
   const lines = [`${cell('SKU', width)} ${centerCell('QTY', 5)} **Items (${items.length})**`];
   let used = lines[0].length;
   for (const [index, item] of items.entries()) {
     const row = `${cell(item.sku, width)} ${centerCell(item.qty, 5)} ${itemName(item, 100)}`; // a long name wraps; the longest product name has 79
-    if (used + row.length > REQUEST_ITEMS_MAX) {
+    if (used + row.length > max) {
       lines.push(`-# … +${items.length - index} more`);
       break;
     }
@@ -71,6 +71,36 @@ function requestItems(items) {
     used += row.length + 1;
   }
   return lines.join('\n');
+}
+
+// Times on the request card are Philippine time.
+const manila = (time, options) => new Date(time).toLocaleString('en-US', { timeZone: 'Asia/Manila', ...options });
+const clock  = (time) => manila(time, { hour: 'numeric', minute: '2-digit' });
+
+const units = (n) => `${n} unit${n === 1 ? '' : 's'}`;
+const CLAIM_LINES_MAX = 10;
+
+/**
+ * Who holds the units in PQC (see claims.js), or '' when nobody ever claimed. PQC writes the list as
+ * "Alex 10, Sam 4 · QC: Kim 10"; its names never contain a comma or a dot like that.
+ */
+function claimedBox({ claimed_by: names, claimed_at: at, items }) {
+  if (!at) return '';
+  const [work, qc] = !names ? [] : names.startsWith('QC: ') ? ['', names.slice(4)] : names.split(' · QC: ');
+  const people = [[work, '👤', ''], [qc, '🔍', ' (QC)']].flatMap(([list, icon, role]) =>
+    (list ? list.split(', ') : []).map((person) => {
+      const [, name, count] = person.match(/^(.+) (\d+)$/) ?? [null, person];
+      return { icon, role, name: escapeMarkdown(shorten(name, 40)), count: Number(count) || 0 };
+    }));
+  const claimed = people.reduce((sum, p) => sum + (p.role ? 0 : p.count), 0);
+  const total   = (items ?? []).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
+  const lines   = people.slice(0, CLAIM_LINES_MAX).map(p => `${p.icon} **${p.name}**${p.count ? ` · ${units(p.count)}` : ''}${p.role}`);
+  if (people.length === 0) lines.push('⚪ Nobody holds a claim now');
+  if (people.length > CLAIM_LINES_MAX) lines.push(`… +${people.length - CLAIM_LINES_MAX} more`);
+  return [
+    '**🙋 Claimed By**', ...lines,
+    `-# ${claimed} of ${units(total)} claimed · ${manila(at, { month: 'numeric', day: 'numeric' })} at ${clock(at)}`,
+  ].join('\n');
 }
 
 /**
@@ -82,8 +112,8 @@ function requestCard(record, status, rows = []) {
   const total    = String(items.reduce((sum, i) => sum + (Number(i.qty) || 0), 0));
   const notes    = (record.notes || '—').trim();
   const created  = new Date(record.created_at);
-  const format   = (options) => created.toLocaleString('en-US', { timeZone: 'Asia/Manila', ...options });
-  const date     = `${format({ year: 'numeric', month: 'short', day: 'numeric' })} at ${format({ hour: 'numeric', minute: '2-digit' })}`;
+  const date     = `${manila(created, { year: 'numeric', month: 'short', day: 'numeric' })} at ${clock(created)}`;
+  const claimed  = claimedBox(record);
   // A note beside the total has to fit on one line
   const besideTotal = !notes.includes('\n') && textWidth(notes) <= 22000;
   const divider  = () => new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Large);
@@ -95,7 +125,7 @@ function requestCard(record, status, rows = []) {
       textDisplay(columns(['Department', 'Submitted By', 'Date / Time'], [record.department, record.submitter_name, date], [0, 10700, 21900], escapeMarkdown)),
     )
     .addSeparatorComponents(divider())
-    .addTextDisplayComponents(textDisplay(requestItems(items)))
+    .addTextDisplayComponents(textDisplay(requestItems(items, REQUEST_ITEMS_MAX - claimed.length)))
     .addSeparatorComponents(divider())
     .addTextDisplayComponents(textDisplay(besideTotal
       ? columns(['Total QTY', 'Notes'], [total, notes], [0, 16200], escapeMarkdown)
@@ -105,7 +135,11 @@ function requestCard(record, status, rows = []) {
   if (rows.length > 0) container.addActionRowComponents(...rows);
   container.addTextDisplayComponents(textDisplay(`-# ${record.submission_id} · <t:${Math.floor(created / 1000)}:f>`));
 
-  return { flags: MessageFlags.IsComponentsV2, components: [container], allowedMentions: { parse: [] } };
+  // A container can't hold a coloured box, so the green box is a container of its own.
+  const components = [container];
+  if (claimed) components.push(new ContainerBuilder().setAccentColor(COLORS.green).addTextDisplayComponents(textDisplay(claimed)));
+
+  return { flags: MessageFlags.IsComponentsV2, components, allowedMentions: { parse: [] } };
 }
 
 /**
@@ -231,6 +265,7 @@ function opsNoteRow(submissionId) {
 
 module.exports = {
   requestCard,
+  claimedBox,
   stage1OpsRow,
   stage2SalesRow,
   stage2OpsRow,

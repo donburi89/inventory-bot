@@ -52,10 +52,52 @@ async function fetchRequest(interaction, submissionId) {
 }
 
 /**
- * Redraws the card at the top of the post. Posts from before the cards have an embed there:
+ * Runs edits of the same post one after the other. A status change and a claim can redraw the request card
+ * at the same moment, and each would otherwise put back what the other just changed.
+ */
+const lastEdits = new Map();
+function inTurn(channelId, edit) {
+  const run  = (lastEdits.get(channelId) ?? Promise.resolve()).then(edit);
+  const done = run.catch(() => {}).then(() => { // the caller handles the error
+    if (lastEdits.get(channelId) === done) lastEdits.delete(channelId);
+  });
+  lastEdits.set(channelId, done);
+  return run;
+}
+
+/**
+ * Redraws the card at the top of the post. The row is read again: a claim may have been saved since the
+ * caller read `record`, which is still good enough if the database can't be reached.
+ */
+function editRequestCard(starterMsg, record, status, rows) {
+  return inTurn(starterMsg.channelId, async () => {
+    const latest = await getThread(record.submission_id).catch(() => null);
+    return drawRequestCard(starterMsg, latest ?? record, status, rows);
+  });
+}
+
+/**
+ * What is on the request card now and isn't in the database: the status line, and the menus and buttons.
+ * Also the "Claimed By" box, to see whether it is still right.
+ */
+function readRequestCard(starterMsg) {
+  const parts    = starterMsg.components.map(c => c.toJSON());
+  const isRow    = (c) => c.type === ComponentType.ActionRow;
+  const [card, box] = parts;
+  if (card?.type !== ComponentType.Container) { // a post from before the cards
+    const status = starterMsg.embeds[0]?.fields.find(f => f.name === 'Status')?.value ?? '—';
+    return { status, rows: parts.filter(isRow), claimed: '' };
+  }
+  const label  = '**Status**\n';
+  const status = card.components.find(c => c.content?.startsWith(label)).content.slice(label.length);
+  return { status, rows: card.components.filter(isRow), claimed: box?.components[0].content ?? '' };
+}
+
+/**
+ * Only for code that already waits its turn (inTurn). Posts from before the cards have an embed at the top:
  * clearing content and embeds turns it into a card.
  */
-async function editRequestCard(starterMsg, record, status, rows) {
+async function drawRequestCard(starterMsg, record, status, rows) {
   if (starterMsg.channel.archived) await starterMsg.channel.setArchived(false); // Discord refuses edits in an archived post
   return starterMsg.edit({ content: null, embeds: [], ...requestCard(record, status, rows) });
 }
@@ -126,7 +168,10 @@ module.exports = {
   hasTxRole,
   txRoleMention,
   fetchRequest,
+  inTurn,
   editRequestCard,
+  readRequestCard,
+  drawRequestCard,
   announceInThread,
   postStepCard,
   STEP_CARD_MOVED,

@@ -31,6 +31,12 @@ async function getThread(submissionId) {
   return data ?? null;
 }
 
+async function getThreadByPost(threadId) {
+  const { data, error } = await supabase.from('threads').select('*').eq('thread_id', threadId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 async function saveThread({ submissionId, threadId, messageId, department, items, submitterName, notes, createdAt }) {
   const { error } = await supabase.from('threads').insert({
     submission_id:  submissionId,
@@ -92,6 +98,22 @@ async function confirmPendingAction(submissionId, confirmedStatus, confirmedBy) 
     })
     .eq('submission_id', submissionId);
   if (error) throw error;
+}
+
+// Who holds the units in PQC (see bot/claims.js). A list older than the saved one is left out.
+async function saveClaim(submissionId, { claimedBy, claimedAt }) {
+  const { error } = await supabase
+    .from('threads')
+    .update({ claimed_by: claimedBy, claimed_at: claimedAt })
+    .eq('submission_id', submissionId)
+    .or(`claimed_at.is.null,claimed_at.lt."${claimedAt}"`);
+  if (error) throw error;
+}
+
+async function getTechPosts() {
+  const { data, error } = await supabase.from('threads').select('submission_id, thread_id').eq('status', 'TECH');
+  if (error) throw error;
+  return data;
 }
 
 async function setOpsNote(submissionId, note, opsBy) {
@@ -245,11 +267,14 @@ async function postponeTitleUpdate({ submission_id, next_try_at }, delayMs) {
 module.exports = {
   getNextRequestId,
   getThread,
+  getThreadByPost,
   saveThread,
   updateThreadStatus,
   setPendingAction,
   getPendingAction,
   confirmPendingAction,
+  saveClaim,
+  getTechPosts,
   setOpsNote,
   getAllProducts,
   getAllEmployees,

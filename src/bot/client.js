@@ -6,12 +6,18 @@ const { isSundayMode } = require('./sunday-mode');
 const { buildThreadTitle, tagsForStatus, syncTitles } = require('./thread-title');
 const { getThread, saveThread } = require('../services/supabase');
 const { notifyAdmins } = require('./admin-notify');
+const { showClaim, catchUpClaims } = require('./claims');
+const { inTurn } = require('./utils/helpers');
 
 // FIX: 'ready' renamed to 'clientReady' in discord.js v15 — use the new name to silence the deprecation warning
 client.once('clientReady', () => {
   console.log(`✅ Discord bot ready as ${client.user.tag}`);
   syncTitles();
 });
+
+client.on('messageCreate', showClaim);
+// At startup, and after a lost connection that Discord could not resume (the messages in between never come)
+client.on('shardReady', catchUpClaims);
 
 // Raised by the database when a finished request is clicked again (see supabase/migrations).
 const isAlreadyFinal = (err) => String(err?.message).includes('ALREADY_FINAL');
@@ -60,11 +66,13 @@ client.on('interactionCreate', async (interaction) => {
 // since the choice, leave it: the edit already redrew the menu or replaced it.
 async function resetMenu(message, editedBefore) {
   try {
-    const fresh = await message.fetch(true);
-    if (fresh.editedTimestamp !== editedBefore) return;
-    if (fresh.components.length === 0) return;
-    if (message.channel.archived) await message.channel.setArchived(false); // Discord refuses edits in an archived post
-    await fresh.edit({ components: fresh.components });
+    await inTurn(message.channelId, async () => {
+      const fresh = await message.fetch(true);
+      if (fresh.editedTimestamp !== editedBefore) return;
+      if (fresh.components.length === 0) return;
+      if (message.channel.archived) await message.channel.setArchived(false); // Discord refuses edits in an archived post
+      await fresh.edit({ components: fresh.components });
+    });
   } catch (err) {
     console.error('Menu reset failed:', err.message || err);
   }

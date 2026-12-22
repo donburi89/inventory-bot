@@ -25,6 +25,7 @@ Permissions are strictly enforced based on department.
 ## 🧭 How a Request Post Works
 
 *   **Top card:** the request itself, with the items, notes and current status.
+*   **Claimed By (green box under the top card):** which Technicians claimed units in PQC, how many each, and when that last changed. The bot fills it in by itself. No box means nobody has claimed yet. Below, only PQC's newest "Claimed in PQC" card stays: the bot deletes the older ones.
 *   **Coloured cards below it:** one for each update. The name and date are on the last line.
 *   **Dropdown:** there is only one in the post. For a new request, or one that is back to PENDING, it is on the top card. After that, it is on the latest step card. Each choice explains what it does.
 *   **Finished steps stay readable:** when a step is done, its card loses its dropdown but stays in the post, so you can see who did what and when.

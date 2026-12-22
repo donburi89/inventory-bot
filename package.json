@@ -5,6 +5,7 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node -r dotenv/config src/index.js",
+    "test": "node --test test/*.test.js",
     "dev": "nodemon -r dotenv/config src/index.js",
     "dev:beta": "nodemon -r dotenv/config src/index.js dotenv_config_path=.env.beta",
     "import-products": "node scripts/import-products.js",
