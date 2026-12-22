@@ -30,3 +30,7 @@ ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "service_role_only" ON products
   USING (auth.role() = 'service_role')
   WITH CHECK (auth.role() = 'service_role');
+
+-- The bot's access, for projects where new tables aren't granted to the API roles by default.
+GRANT SELECT, INSERT, UPDATE, DELETE ON products TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE products_id_seq TO service_role;

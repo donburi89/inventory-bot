@@ -8,10 +8,8 @@ You need a separate "playground" so you don't mess up the real bot.
 1.  **Discord**: Create a new Bot at the [Developer Portal](https://discord.com/developers/applications).
 2.  **Supabase**: Create a new Project at [Supabase.com](https://supabase.com).
 3.  **Local Settings**: Copy `.env.beta.example` to `.env.beta` and paste your new keys there.
-4.  **Database Setup**: Run the SQL files in your Supabase SQL Editor in this order. The first three are not in this repo.
+4.  **Database Setup**: Run the SQL files in your Supabase SQL Editor in this order, then add your staff to the `employees` table (`department` must be exactly one of: Sales, Tech, Operations, TechTime, TrendeNex, Creatives, Marketing, Management):
     *   `supabase_schema.sql`
-    *   `supabase_counter.sql`
-    *   `supabase_employees.sql`
     *   `supabase_products.sql`
     *   `supabase_products_data.sql` (This one adds the actual items)
     *   the files in `supabase/migrations/`, in name order

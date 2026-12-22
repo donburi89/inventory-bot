@@ -1,3 +1,4 @@
+-- For a new, empty project only. Never run it on the live database: it puts back products removed there.
 -- ─── Product Seed Data ───────────────────────────────────────────────────────
 -- Run this in your Supabase SQL Editor AFTER supabase_schema.sql
 

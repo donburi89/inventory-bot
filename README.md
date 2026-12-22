@@ -112,7 +112,10 @@ In Discord: **Settings → Advanced → Developer Mode ON**
 1. Go to https://supabase.com → create a new project
 2. Note your **Project URL** → `SUPABASE_URL`
 3. Go to **Settings → API Keys** → create a **secret key** (`sb_secret_...`) → `SUPABASE_SERVICE_ROLE_KEY`. Don't use the legacy `service_role` key: Supabase is retiring it
-4. The base schema (`supabase_schema.sql`) is not in this repo, so a new database can't be built from the repo alone. On top of the base schema, run the files in `supabase/migrations/` in name order
+4. In **SQL Editor**, run these in order: `supabase_schema.sql`, `supabase_products.sql`, `supabase_products_data.sql`, then each file in `supabase/migrations/` in name order
+5. In **Table Editor**, add your staff to `employees` (`department`, `name`, `discord_id`): the form offers these names. `department` must be exactly one of: Sales, Tech, Operations, TechTime, TrendeNex, Creatives, Marketing, Management
+
+> These steps are for a **new** project. Never run `supabase db push` on the live database: apply a change there as one file on its own in the SQL Editor.
 
 ---
 
@@ -241,7 +244,7 @@ inventory-bot/
 │   ├── Code.gs                   # Sheets sync web app (paste into the LOGBOOK sheet's Apps Script)
 │   ├── appsscript.json           # Its manifest
 │   └── check.js                  # Replay test: node apps-script/check.js apps-script/Code.gs
-├── supabase/migrations/          # Database changes, applied with supabase db push
+├── supabase/migrations/          # Database changes, each run in the SQL Editor (no db push on live)
 ├── src/
 │   ├── index.js                  # Express app + bot startup (reads PORT)
 │   ├── bot/
@@ -266,6 +269,7 @@ inventory-bot/
 ├── public/
 │   └── index.html                # Submission form
 ├── scripts/                      # import-products, sync-discord-ids
+├── supabase_schema.sql           # Base database schema, for a new project
 ├── supabase_products*.sql        # Product table + data
 └── package.json
 ```

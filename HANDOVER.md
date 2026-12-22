@@ -248,4 +248,4 @@ Details and checks are in [GOALS.md](GOALS.md).
 - **The Sheet sync** had its main cause of lost updates fixed on 2026-12-16. Still to prove: a week with none missed. Two earlier losses are unexplained. Never add a LOGBOOK formula or formatting rule that reads a whole column for every row: that was the cause.
 
 Ways of working here: no pull requests (work on `beta`, merge to `main` locally), no Docker, test database changes on beta first,
-and never commit keys.
+never `supabase db push` on the live database, and never commit keys.

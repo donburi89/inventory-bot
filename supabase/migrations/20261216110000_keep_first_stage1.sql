@@ -1,3 +1,4 @@
+-- Replaced by 20261216120000_finished_requests_are_final.sql: never run this file alone after that one.
 -- Change Status now saves PENDING, so a request can leave PENDING more than once.
 -- 1. A finished request can't go back to PENDING, even when two people press at the same moment.
 -- 2. Keep the first stage 1 person and time (the "S1" in the LOGBOOK) instead of overwriting them.

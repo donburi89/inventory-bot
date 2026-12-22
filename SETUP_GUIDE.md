@@ -195,10 +195,10 @@ Supabase is a free database that stores your submission records and your product
    ```
    > ⚠️ Keep this key secret — it has full database access.
 
-### 5C. Create the database tables — Step 1 (Threads table)
+### 5C. Create the database tables — Step 1 (Requests and staff)
 1. In Supabase, click **"SQL Editor"** in the left sidebar
 2. Click **"New query"**
-3. Get the database schema from the project owner and open it in a text editor. It covers the `threads` table, the request counter and the `employees` table, and is not in this repo yet
+3. Open the file `supabase_schema.sql` from your project folder in a text editor
 4. Select ALL the text (Ctrl+A / Cmd+A) and copy it
 5. Paste it into the Supabase SQL editor
 6. Click the green **"Run"** button
@@ -217,6 +217,7 @@ Supabase is a free database that stores your submission records and your product
 1. Click **"Table Editor"** in the left sidebar
 2. You should see the **threads** and **products** tables, among others
 3. Click on **products** — you should see the product rows ✅
+4. Click on **employees** → **Insert row** and add yourself: `department`, `name` and `discord_id` (your Discord user ID). The form only offers names from this table, and `department` must be exactly one of: Sales, Tech, Operations, TechTime, TrendeNex, Creatives, Marketing, Management
 
 ---
 

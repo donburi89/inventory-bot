@@ -54,7 +54,7 @@ above each cell. On 9,200 rows, adding a request took an estimated 2 minutes; me
 
 | # | Goal | Done when | Status |
 |---|------|-----------|--------|
-| D1 | No Docker | Database changes are SQL files in `supabase/migrations/`, applied with `supabase db push --remote` or the Supabase SQL editor; nothing requires Docker | 🟡 first migration follows this |
+| D1 | No Docker | Database changes are SQL files in `supabase/migrations/`, each run on its own in the Supabase SQL editor (never `supabase db push` on the live database); nothing requires Docker | 🟡 first migration follows this |
 | D2 | Database changes go to beta first | Every migration is applied and tested on the beta project before production | 🟡 followed for B7 |
 
 ## E. Split, dropdown and table
@@ -96,7 +96,7 @@ Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order
 - Raise `LOCK_TIMEOUT_MS` in `Code.gs` from 30000 to 300000 as a backup (one line, then release a new version).
 - A forum tag per status.
 - Security updates of the packages (`npm audit fix`): tried in a copy on 2026-12-16, all simulated checks pass.
-- Put the full database schema in the repo (one-time `pg_dump --schema-only`, no Docker) and remove the beta/production drift.
+- Remove the beta/production drift. The bot's base schema is in `supabase_schema.sql` since 2026-12-22.
 - Testing setup: `node --test` for the split parser, Sunday mode and button routing; `npm run check:beta` to validate beta IDs; a written beta checklist.
 - Clean shutdown on deploy (SIGTERM) and a `/health` check.
 - Once the bot is stable: remaining audit items (unreachable Operations split code, unused `uuid`/`cors`, stray `src/bot/package.json`, README permission table).
