@@ -22,9 +22,10 @@ cd supabase/functions/pqc-open-requests
 deno run --allow-env --allow-read window_test.ts
 ```
 
-It runs the real `index.ts` against a stand-in database and should end with `32 passed, 0 failed`.
+It runs the real `index.ts` against a stand-in database and should end with `31 passed, 0 failed`.
 
 ## Put it on Supabase
 
 Deploy `index.ts` as the Edge Function `pqc-open-requests` with **Verify JWT off** (the function checks the
-caller itself). Try it on the beta project first.
+caller itself). Try it on the beta project first. The project needs a secret key named `default`
+(Settings > API Keys): the window reads the logbook with it. Without it every call ends in `502`.

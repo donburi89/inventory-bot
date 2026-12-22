@@ -25,18 +25,6 @@ async function same(a: string, b: string): Promise<boolean> {
   return diff === 0;
 }
 
-// the logbook's own key (it never leaves this function): a new secret key first, then the legacy service_role key
-function ownKeys(): Record<string, string>[] {
-  const out: Record<string, string>[] = [];
-  try {
-    const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default;
-    if (typeof k === "string" && k) out.push({ apikey: k }); // new keys go on the apikey header only
-  } catch { /* not set */ }
-  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if (legacy) out.push({ apikey: legacy, Authorization: "Bearer " + legacy });
-  return out;
-}
-
 Deno.serve(async (req: Request) => {
   const word = Deno.env.get("PQC_WINDOW_KEY") ?? "";
   if (word.length < 32) return json({ error: "The window is switched off." }, 503);
@@ -45,18 +33,16 @@ Deno.serve(async (req: Request) => {
   const url = (Deno.env.get("SUPABASE_URL") ?? "") + "/rest/v1/threads?select=" + COLUMNS +
     "&status=eq.TECH&order=id.asc";
   let rows: unknown = null, total = NaN;
-  for (const headers of ownKeys()) {
-    try {
-      const res = await fetch(url, { headers: { ...headers, Prefer: "count=exact" } });
-      if (res.ok) {
-        rows = await res.json();
-        // "0-59/60": the number after "/" is how many requests in Tech there really are (Supabase may cut a list short)
-        total = Number((res.headers.get("content-range") ?? "").split("/")[1]);
-        break;
-      }
-      await res.body?.cancel();
-    } catch { /* the next key, or the error below */ }
-  }
+  try {
+    // the logbook's own secret key, the one named "default" in Supabase (it never leaves this function)
+    const apikey = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default ?? "";
+    const res = await fetch(url, { headers: { apikey, Prefer: "count=exact" } });
+    if (res.ok) {
+      rows = await res.json();
+      // "0-59/60": the number after "/" is how many requests in Tech there really are (Supabase may cut a list short)
+      total = Number((res.headers.get("content-range") ?? "").split("/")[1]);
+    }
+  } catch { /* the error below */ }
   if (!Array.isArray(rows)) return json({ error: "Could not read the requests. Try again." }, 502);
 
   // built field by field: a column or an item detail that is not listed here can never go out

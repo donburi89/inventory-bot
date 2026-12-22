@@ -28,7 +28,8 @@ const ROWS = [
 ];
 
 Deno.env.set("SUPABASE_URL", "http://db.test");
-Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "legacy-key");
+Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "legacy-key"); // Supabase still sets it; the window must not use it
+Deno.env.set("SUPABASE_SECRET_KEYS", JSON.stringify({ default: "sb_secret_new" }));
 await import("./index.ts");
 
 // 1. no secret word set: switched off, for everyone, and the database is never asked
@@ -63,17 +64,14 @@ ok(calls.length === 1 && calls[0].method === "GET", "one database call, a read")
 const u = new URL(calls[0].url);
 ok(u.pathname === "/rest/v1/threads" && u.searchParams.get("select") === "id,submission_id,thread_id,department,status,items,notes,ops_note,created_at" &&
   u.searchParams.get("status") === "eq.TECH", "the read asks only for the 9 columns and the status TECH", calls[0].url);
-ok(calls[0].headers.apikey === "legacy-key" && calls[0].headers.Authorization === "Bearer legacy-key", "legacy key: sent the legacy way");
+ok(calls[0].headers.apikey === "sb_secret_new" && !("Authorization" in calls[0].headers), "the secret key goes on the apikey header only");
 ok(calls[0].headers.Prefer === "count=exact", "the read asks Supabase for the true total");
-ok(!JSON.stringify(b).includes("legacy-key") && !JSON.stringify(b).includes(WORD), "the answer holds neither the logbook's key nor the secret word");
+ok(!JSON.stringify(b).includes("sb_secret_new") && !JSON.stringify(b).includes(WORD), "the answer holds neither the logbook's key nor the secret word");
 
-// 5. a project with a new secret key: used first, on the apikey header only; refused: the legacy key is tried
-Deno.env.set("SUPABASE_SECRET_KEYS", JSON.stringify({ default: "sb_secret_new" }));
+// 5. the secret key is refused: a plain error, and the old service_role key is not tried
+answer = () => new Response("{}", { status: 401 });
 r = await call({ "x-pqc-key": WORD });
-ok(r.status === 200 && calls.length === 1 && calls[0].headers.apikey === "sb_secret_new" && !("Authorization" in calls[0].headers), "new secret key: apikey header only");
-answer = (c) => c.headers.apikey === "sb_secret_new" ? new Response("{}", { status: 401 }) : list(ROWS);
-r = await call({ "x-pqc-key": WORD });
-ok(r.status === 200 && calls.length === 2 && calls[1].headers.apikey === "legacy-key", "new key refused: the legacy key is tried");
+ok(r.status === 502 && calls.length === 1, "secret key refused: 502, no second try", [r.status, calls.length]);
 
 // 6. the database does not answer: a plain error, nothing of the database's own message
 answer = () => new Response(JSON.stringify({ message: "relation secret_table does not exist" }), { status: 500 });
