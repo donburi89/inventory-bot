@@ -87,13 +87,14 @@ wrong or missing. The cause and repair are in [GOALS.md](GOALS.md), section C.
 | `stage2_by`, `stage2_at` | Who confirmed it or refused the proof, and when. Set by a trigger. Not reliable for CANCELLED, see [Traps](#traps) |
 | `ops_note`, `ops_note_by`, `ops_note_at` | Note by Operations, written in Discord |
 | `pending_action`, `pending_by` | What Sales (SOLD, RETURNED or RESOLVED) or TrendeNex (RECEIVED) asked Ops to confirm, and who asked |
+| `claimed_by`, `claimed_at` | Who holds the units in PQC, as text (`Alex 10, Sam 4`), and the time of PQC's last card. Empty with a time: everyone unclaimed. The last names stay after the request leaves Tech. On live the columns stay empty until the bot release |
 | `thread_id` | Discord thread. Link: `https://discord.com/channels/<server id>/<thread_id>`. The server id is the bot's Railway variable `DISCORD_GUILD_ID` |
 
 All times are `timestamptz`.
 
 ### Other tables
 
-- `thread_history`: every status change since the first request. Joined on `submission_id`; columns `old_value`, `new_value`, `changed_by`, `changed_at`. For status changes only, use `change_type in ('INSERT', 'STATUS')`.
+- `thread_history`: every status change since the first request. Joined on `submission_id`; columns `old_value`, `new_value`, `changed_by`, `changed_at`. For status changes only, use `change_type in ('INSERT', 'STATUS')`. `CLAIM` lines (none on live until the bot release) are the paper trail of PQC claims: the list before and after, at the time of PQC's card.
 - `products`: 283 SKUs. Two SKUs used in requests (15 lines) are not in it, so don't hide a line because its SKU is unknown.
 - `employees`: the names offered by the form.
 

@@ -153,6 +153,7 @@ If you already have them, skip to step 4E.
    - ✅ Send Messages
    - ✅ Read Message History
    - ✅ Manage Threads
+   - ✅ Manage Messages
    - ✅ Embed Links
    - ✅ Attach Files
 5. Scroll down and copy the **Generated URL**
@@ -301,7 +302,7 @@ SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 PORT=3000
 ```
 
-None of the lines shown above should be empty. If one is, go back to the relevant part above. (The `DISCORD_TAG_*` and `DISCORD_ADMIN_USER_IDS` lines from the template can stay empty.)
+None of the lines shown above should be empty. If one is, go back to the relevant part above. (The `DISCORD_TAG_*`, `DISCORD_ADMIN_USER_IDS` and `DISCORD_PQC_WEBHOOK_ID` lines from the template can stay empty.)
 
 ---
 

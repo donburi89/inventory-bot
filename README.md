@@ -58,6 +58,7 @@ Set in Railway under the service's **Variables** tab, not in a file. Changing a 
 | `DISCORD_OPS_ROLE_ID`, `DISCORD_MANAGEMENT_ROLE_ID`, `DISCORD_SALES_ROLE_ID`, `DISCORD_TX_ROLE_ID` | Button permissions (TX = TrendeNex staff) |
 | `DISCORD_TAG_PENDING_ID`, `DISCORD_TAG_SALES_ID`, `DISCORD_TAG_TECH_ID`, `DISCORD_TAG_TECHTIME_ID`, `DISCORD_TAG_DONE_ID` | Forum tags per status |
 | `DISCORD_ADMIN_USER_IDS` | Comma-separated users who get admin DMs |
+| `DISCORD_PQC_WEBHOOK_ID` | ID of the webhook that posts PQC's "Claimed in PQC" cards: the number in its address, right after `/webhooks/`. Never the whole address, it is a secret. Empty: no "Claimed By" box on the request card |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Database |
 
 `PORT` is provided by Railway; don't set it yourself.
@@ -91,7 +92,7 @@ If the bot is down, follow [EMERGENCY_GUIDE.md](EMERGENCY_GUIDE.md) for manual l
 4. Click **Reset Token** → copy and save the token → `DISCORD_TOKEN`
 5. Go to **OAuth2 → URL Generator**:
    - Scopes: `bot`, `applications.commands`
-   - Bot Permissions: `Send Messages`, `Read Message History`, `Manage Threads`, `Embed Links`, `Attach Files`
+   - Bot Permissions: `Send Messages`, `Read Message History`, `Manage Threads`, `Manage Messages` (to delete PQC's older claim cards), `Embed Links`, `Attach Files`
 6. Open the generated URL and invite the bot to your server
 
 ### 1b. Enable Developer Mode & Copy IDs
@@ -242,6 +243,7 @@ inventory-bot/
 │   ├── appsscript.json           # Its manifest
 │   └── check.js                  # Replay test: node apps-script/check.js apps-script/Code.gs
 ├── supabase/migrations/          # Database changes, applied with supabase db push
+├── test/                         # Checks for the "Claimed By" box: npm test
 ├── src/
 │   ├── index.js                  # Express app + bot startup (reads PORT)
 │   ├── bot/
@@ -251,6 +253,7 @@ inventory-bot/
 │   │   ├── handlers/             # buttons.js, modals.js
 │   │   ├── messages.js           # Card + step menu builders
 │   │   ├── columns.js            # Aligned columns on the request card
+│   │   ├── claims.js             # "Claimed By" box, from PQC's cards in the post
 │   │   ├── modals.js             # Modal definitions
 │   │   ├── permissions.js        # Role checks
 │   │   ├── thread-title.js       # Thread titles + forum tags
