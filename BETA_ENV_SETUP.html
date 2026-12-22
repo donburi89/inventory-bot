@@ -94,7 +94,7 @@
   <strong>Contents</strong>
   <ol>
     <li><a href="#discord">Discord (bot token, IDs, roles, tags)</a></li>
-    <li><a href="#supabase">Supabase (URL + service role key)</a></li>
+    <li><a href="#supabase">Supabase (URL + secret key)</a></li>
     <li><a href="#sheets">Google Sheets (Apps Script)</a></li>
     <li><a href="#webhook">Supabase Webhook → Apps Script</a></li>
     <li><a href="#verify">Verify setup</a></li>
@@ -190,13 +190,13 @@ DISCORD_TAG_DONE_ID=...</code></pre>
   <li>Copy <strong>Project URL</strong>. Format: <code>https://abcxyz.supabase.co</code></li>
 </ol>
 
-<h3>2b. Service Role Key — <code class="key">SUPABASE_SERVICE_ROLE_KEY</code></h3>
+<h3>2b. Secret Key — <code class="key">SUPABASE_SERVICE_ROLE_KEY</code></h3>
 <ol>
-  <li>Same page → <strong>Project API Keys</strong>.</li>
-  <li>Copy <code>service_role</code> key (the <em>secret</em> one, NOT <code>anon</code>).</li>
+  <li><strong>Project Settings</strong> → <strong>API Keys</strong>.</li>
+  <li>Create or copy a <em>secret</em> key (<code>sb_secret_...</code>). NOT the publishable key, and not the legacy <code>service_role</code> key.</li>
 </ol>
 <div class="panel danger">
-  Service role key bypasses RLS. Never commit it. Never paste it in Discord/Slack. Never put it in frontend code.
+  This key bypasses RLS. Never commit it. Never paste it in Discord/Slack. Never put it in frontend code.
 </div>
 
 <h2 id="sheets">3. Google Sheets (Apps Script)</h2>

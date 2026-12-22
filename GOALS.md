@@ -72,6 +72,14 @@ Build steps and their checks are in [HANDOVER.md](HANDOVER.md), "Suggested order
 | G1 | The "Change Status" fix (B3) is live, so the dashboard and the Sheet don't keep an old status after the button is pressed | On a production test request in TECH, pressing Change Status makes `threads.status` PENDING before a new status is picked | ✅ 2026-12-16 (`d4ed78d`, released without the rest of B). REQ-3200: after the press, Supabase, the Sheet and the dashboard views all said PENDING, and S1 kept its first time |
 | G2 | Work on the bot never breaks the live dashboard | Its objects stay in place (list in [HANDOVER.md](HANDOVER.md#the-live-dashboard)), and after every production database change the dashboard still loads | 🟡 ongoing. The B fixes and the B7 rule don't touch these objects |
 
+## H. PQC and the new Supabase keys (approved 2026-12-22)
+
+| # | Goal | Done when | Status |
+|---|------|-----------|--------|
+| H1 | The bot uses a new Supabase secret key | The Supabase log shows no bot call with the legacy key | ✅ live since 2026-12-22; checked with REQ-3339 |
+| H2 | PQC's Claim Tasks page shows the requests in Tech | On beta, pressing Tech on an Operations request makes it appear in PQC, and claiming it posts a card in the request's Discord thread. Then the same on live | 🟡 our part is on beta (function `pqc-open-requests`, trigger `tell_pqc_about_tech`); waits for PQC's part |
+| H3 | The legacy Supabase keys are switched off | The log shows nothing uses them | ⬜ the reservations page still uses one |
+
 ---
 
 ## Not approved yet (proposed, waiting on a decision)
