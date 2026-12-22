@@ -36,6 +36,7 @@ const {
   parseCustomId,
   hasOpsRole,
   hasSalesRole,
+  maySplit,
   opsRoleMention,
   salesRoleMention,
   hasTxRole,
@@ -200,6 +201,9 @@ async function handleContinueSplit(interaction, customId) {
   const batchIndex = parseInt(parts[2], 10);
   const sourcePrefix = parts[3];
   const realSubmissionId = parts.slice(4).join('_');
+  if (!maySplit(interaction, sourcePrefix)) {
+    return interaction.reply({ content: '🚫 You can\'t split this request.', flags: MessageFlags.Ephemeral });
+  }
 
   const record = await getThread(realSubmissionId);
   if (!record || !record.items) {
@@ -215,6 +219,9 @@ async function handleContinueSplit(interaction, customId) {
 }
 
 async function handleSplitProof(interaction, submissionId) {
+  if (!maySplit(interaction, 's2')) {
+    return interaction.reply({ content: '🚫 Only Sales can use Stage 2 buttons.', flags: MessageFlags.Ephemeral });
+  }
   return interaction.showModal(stage2ProofModal(submissionId, 'RESOLVED'));
 }
 

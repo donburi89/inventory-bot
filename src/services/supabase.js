@@ -223,6 +223,16 @@ async function setPendingResolution(submissionId, resolutions, pendingBy) {
   if (error) throw error;
 }
 
+// This person's proof did not reach Ops: without a name, anyone in the team can send it again.
+async function releaseProof(submissionId, pendingBy) {
+  const { error } = await supabase
+    .from('threads')
+    .update({ pending_by: null })
+    .eq('submission_id', submissionId)
+    .eq('pending_by', pendingBy);
+  if (error) throw error;
+}
+
 async function confirmPendingResolution(submissionId, confirmedBy) {
   const { error } = await supabase
     .from('threads')
@@ -283,6 +293,7 @@ module.exports = {
   clearResolutionDraft,
   setPendingResolution,
   confirmPendingResolution,
+  releaseProof,
   getTitleUpdates,
   deleteTitleUpdate,
   postponeTitleUpdate,

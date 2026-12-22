@@ -20,6 +20,7 @@ const {
   setPendingResolution,
   confirmPendingResolution,
   confirmPendingAction,
+  releaseProof,
   setOpsNote,
 } = require('../../services/supabase');
 const { isSundayMode } = require('../sunday-mode');
@@ -27,6 +28,7 @@ const { isSundayMode } = require('../sunday-mode');
 const {
   formatDateTime,
   hasOpsRole,
+  maySplit,
   opsRoleMention,
   salesRoleMention,
   fetchRequest,
@@ -43,6 +45,9 @@ async function handleSplitModal(interaction, customId, userName, date, time) {
   const batchIndex = parseInt(parts[2], 10);
   const sourcePrefix = parts[3];
   const submissionId = parts.slice(4).join('_');
+  if (!maySplit(interaction, sourcePrefix)) {
+    return interaction.editReply({ content: '🚫 You can\'t split this request. Nothing was saved.' });
+  }
 
   const record = await getThread(submissionId);
   if (!record || !record.items) {
@@ -220,7 +225,7 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
     return interaction.editReply({ content: '🚫 This request is no longer waiting for TrendeNex. Nothing was saved.' });
   }
   // Another person's proof is with Ops: replacing it now could get the wrong numbers confirmed.
-  if (record.status?.endsWith('_PENDING') && record.pending_by !== userName) {
+  if (record.status?.endsWith('_PENDING') && record.pending_by && record.pending_by !== userName) {
     return interaction.editReply({ content: `⚠️ **${record.pending_by}** already sent proof for this request. Please wait for Ops to check it. If Ops has no Confirm menu, ask **${record.pending_by}** to send it again.` });
   }
 
@@ -266,24 +271,28 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
     await updateThreadStatus(submissionId, `${action}_PENDING`, userName);
   }
 
-  const proofMsg = await postProof(starterMsg.channel, () => action === 'RESOLVED'
-    ? splitTableCard(finalResolutions, userName, department, notes)
-    : updateCard({ color: COLORS.orange, title: `📸 ${action} proof`, text: notes && salesNote(notes), by: userName }),
-  proofContent, notes);
-  const statusLine = `📸 **${userName}** prompted **${action}**${splitSummary} from **${department}** — ${date}, ${time}\n[📎 View proof (${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''})](${proofMsg.url})\n⏳ Awaiting Ops confirmation${notes ? `\n${quote(notes)}` : ''}`;
-
+  let card;
   try {
-    await editRequestCard(starterMsg, record, statusLine);
-  } catch (err) {
-    console.error('Request card edit failed:', err.message);
-    return interaction.editReply({ content: '⚠️ Could not update the post. Please try again.' });
-  }
+    const proofMsg = await postProof(starterMsg.channel, () => action === 'RESOLVED'
+      ? splitTableCard(finalResolutions, userName, department, notes)
+      : updateCard({ color: COLORS.orange, title: `📸 ${action} proof`, text: notes && salesNote(notes), by: userName }),
+    proofContent, notes);
+    const statusLine = `📸 **${userName}** prompted **${action}**${splitSummary} from **${department}** — ${date}, ${time}\n[📎 View proof (${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''})](${proofMsg.url})\n⏳ Awaiting Ops confirmation${notes ? `\n${quote(notes)}` : ''}`;
 
-  const card = await postStepCard(starterMsg, record, statusLine, {
-    color: COLORS.orange, title: '🟠 Waiting for Ops', ping: opsRoleMention(),
-    text: 'check the proof above.', by: userName,
-    rows: [confirmationRow(submissionId, department), opsNoteRow(submissionId)],
-  });
+    // Before the request card is redrawn: once Ops has this menu, the proof can be checked.
+    card = await postStepCard(starterMsg, record, statusLine, {
+      color: COLORS.orange, title: '🟠 Waiting for Ops', ping: opsRoleMention(),
+      text: 'check the proof above.', by: userName,
+      rows: [confirmationRow(submissionId, department), opsNoteRow(submissionId)],
+    });
+    if (card) { // without a card, its menu is already on the request card
+      await editRequestCard(starterMsg, record, statusLine).catch(err => console.error('Request card edit failed:', err.message));
+    }
+  } catch (err) {
+    console.error('Proof did not reach Ops:', err.message || err);
+    await releaseProof(submissionId, userName);
+    return interaction.editReply({ content: '⚠️ Discord did not accept the proof, so Ops can\'t check it yet. Please send it again. A colleague can also send it.' });
+  }
   try { await clearControls(interaction.message); } catch (e) { }
   if (!card) return interaction.editReply({ content: STEP_CARD_MOVED });
   await cleanThreadButtons(starterMsg.channel, card);
@@ -311,6 +320,11 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
   if (isFinalized) {
     try { await clearControls(interaction.message); } catch (e) { }
     return interaction.editReply({ content: '🚫 This request has already been finalized and cannot be modified.' });
+  }
+
+  // A popup left open must not undo a newer step. TRANSFERRED_SUNDAY: sent again after the photos failed.
+  if (!['PENDING', 'TRANSFERRED_SUNDAY'].includes(record.status)) {
+    return interaction.editReply({ content: '🚫 This request has already moved on. Nothing was saved. Use the menu on the latest card.' });
   }
 
   if (!isSundayMode(department)) {

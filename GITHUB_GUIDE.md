@@ -87,6 +87,8 @@ On GitHub, click the **"Commits"** link (usually says something like "15 commits
 Click the **"Issues"** tab. You can use this like a "To-Do" list. If you find a bug or have an idea for a new feature, create an Issue there so you don't forget.
 
 ### ⏪ Rolling Back
+> ⚠️ **Not for the bot's step from buttons to dropdowns.** The old version can't read posts with the new cards, so those requests get stuck. Fix the new version instead.
+
 If you ever break the bot completely and want to "Undo" everything back to a version from yesterday, you can. Just ask me: *"Hey, can we revert the code to the version from 2 days ago?"* and I will handle the magic for you.
 
 ---

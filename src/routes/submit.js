@@ -3,6 +3,7 @@ const { processSubmission } = require('../bot/client');
 const { getNextRequestId }  = require('../services/supabase');
 
 const router = express.Router();
+const TEXT_MAX = 100;
 
 /**
  * POST /api/submit
@@ -14,12 +15,18 @@ router.post('/submit', async (req, res) => {
 
     if (!department) return res.status(400).json({ error: 'Missing field: department' });
     if (!name)       return res.status(400).json({ error: 'Missing field: name' });
+    // The longest real one has 23 characters. A huge one would make a post whose card can't be updated.
+    if (![department, name].every(t => typeof t === 'string' && t.length <= TEXT_MAX))
+      return res.status(400).json({ error: `Department and name can have at most ${TEXT_MAX} characters.` });
     if (!Array.isArray(items) || items.length === 0)
       return res.status(400).json({ error: 'At least one item is required.' });
 
     const validItems = items.filter(i => i.sku && String(i.sku).trim());
     if (validItems.length === 0)
       return res.status(400).json({ error: 'At least one valid SKU is required.' });
+
+    if (validItems.some(i => String(i.sku).length > TEXT_MAX))
+      return res.status(400).json({ error: `A SKU can have at most ${TEXT_MAX} characters.` });
 
     for (const i of validItems) {
       const q = Number(i.qty);
