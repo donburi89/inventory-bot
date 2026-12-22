@@ -189,13 +189,20 @@ async function handleSplitModal(interaction, customId, userName, date, time) {
  */
 async function postProof(channel, buildCard, photoLinks, notes) {
   let content = photoLinks;
+  let card;
   try {
-    await channel.send(buildCard());
+    card = await channel.send(buildCard());
   } catch (err) {
     console.error('Proof card not posted:', err.message);
     if (notes) content = `${salesNote(notes).slice(0, 1999 - photoLinks.length)}\n${photoLinks}`;
   }
-  return channel.send({ content, allowedMentions: { parse: [] } });
+  try {
+    return await channel.send({ content, allowedMentions: { parse: [] } });
+  } catch (err) {
+    // A card with no photos under it: the resend posts a new one.
+    await card?.delete().catch(e => console.error('Empty proof card not deleted:', e.message));
+    throw err;
+  }
 }
 
 async function handleSalesProofModal(interaction, customId, userName, date, time) {

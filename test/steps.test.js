@@ -35,7 +35,7 @@ const post = {
     if (refuse?.includes('Sam')) { save({ pending_by: 'Sam' }); throw new Error('Discord is down'); }
     if (refuse === 'all' || (refuse === 'photos' && payload.content)) throw new Error('Discord is down');
     posted.push(payload);
-    return { id: '100', url: 'https://discord.test/100' };
+    return { id: '100', url: 'https://discord.test/100', delete: async () => { posted.splice(posted.indexOf(payload), 1); } };
   },
   messages: { fetch: async () => new Map() },
   fetchStarterMessage: async () => ({
@@ -89,6 +89,18 @@ for (const what of ['photos', 'all']) {
     assert.match(await popup('modal_s2_SOLD_REQ-1', 'Alex', SALES), /already sent proof/);
   });
 }
+
+test('a proof card whose photos Discord refuses is taken away again', async () => {
+  refuse = 'photos';
+  await popup('modal_s2_SOLD_REQ-1', 'Alex', SALES);
+  assert.deepEqual(posted, []);
+  mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-20T04:00:00Z') }); // a Sunday
+  try {
+    row.status = 'PENDING';
+    await assert.rejects(popup('modal_sunday_TRANSFERRED_REQ-1', 'Alex', SALES), /Discord is down/);
+    assert.deepEqual(posted, []);
+  } finally { mock.timers.reset(); }
+});
 
 test('Ops still gets the proof when only the request card can\'t be redrawn', async () => {
   refuse = 'edit';
