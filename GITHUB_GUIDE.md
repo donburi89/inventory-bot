@@ -62,16 +62,18 @@ When you make a change you like, you need to "Commit" it.
 
 Once you've tested everything in `beta` and it's perfect, follow these steps to move it to `main`:
 
-1.  **Go to GitHub.com** in your browser and open your repository.
-2.  Click the **"Pull requests"** tab at the top.
-3.  Click the green **"New pull request"** button.
-4.  Set the boxes to: `base: main` ← `compare: beta`.
-5.  Click **"Create pull request"**. This is your "Proposal."
-6.  If it looks good, click the big green **"Merge pull request"** button.
-7.  **Back on your computer**, swap to `main` and "Pull" the changes down:
+1.  **On your computer**, swap to `main` and "Pull" the latest changes down:
     ```powershell
     git checkout main
     git pull origin main
+    ```
+2.  **Merge** `beta` into it:
+    ```powershell
+    git merge beta
+    ```
+3.  **Push** `main`. This redeploys the live bot:
+    ```powershell
+    git push origin main
     ```
 
 ---

@@ -272,7 +272,7 @@
 
             <div class="card warning">
                 <span class="card-label">Usage Warning</span>
-                <p>Use this guide <strong>only</strong> when the Inventory Dashboard or Bot is completely down (e.g., you see "Interaction Failed" or the dashboard website will not load).</p>
+                <p>Use this guide <strong>only</strong> when the request form or Bot is completely down (e.g., you see "Interaction Failed" or the form website will not load).</p>
             </div>
 
             <div class="divider"></div>
@@ -327,7 +327,7 @@ Notes: Found on the bottom shelf.</code></pre>
             <ol>
                 <li><strong>Staff Protocol:</strong> Leave your manual threads open for auditing.</li>
                 <li><strong>Admin Action:</strong> Review manual entries and input data into the <strong>Supabase Table Editor</strong>.</li>
-                <li><strong>Automation:</strong> System webhooks will automatically propagate validated data to Google Sheets.</li>
+                <li><strong>Automation:</strong> System webhooks will automatically propagate it to Google Sheets. A new row always arrives there as PENDING, so save it as PENDING first, then set the real status in a second save. For a split, fill in <code>item_resolutions</code> in that same second save.</li>
             </ol>
         </div>
 

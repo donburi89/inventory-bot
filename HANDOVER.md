@@ -1,10 +1,13 @@
-# Handover: replace the LOGBOOK Google Sheet with a dashboard
+# Handover: the dashboard that replaces the LOGBOOK Google Sheet
 
-Written 2026-12-16 for whoever builds the dashboard, with no memory of earlier work.
+Written 2026-12-16 for whoever works on the dashboard or retires the Sheet, with no memory of earlier work.
 Every number was measured on production that morning, up to REQ-3193.
 
-**Update, 2026-12-16: the dashboard is live** and reads production. Before changing the production database, read
+**The dashboard has been live since 2026-12-16** (private repo `inventory-dashboard`) and reads production. Before changing the production database, read
 [The live dashboard](#the-live-dashboard).
+
+**Decision, 2026-12-22:** the dashboard (`inventory-dashboard`) is what we use from now on, and Google Sheets is
+deprecated. The sync stays on until the remaining steps of the [Suggested order](#suggested-order) are done.
 
 **Goal:** Operations can look up any request and trust what they see, without the Google Sheet.
 
@@ -13,8 +16,8 @@ This repo is public, so this file has no keys, file IDs or staff names. Find thi
 | Thing | Name |
 |---|---|
 | Production database | Supabase project `inventory-bot` |
-| Test database | Supabase project `inventory-bot-beta`: 11 requests, no logins, none of the other apps' tables |
-| Bot and request form | Railway project `agile-endurance`, service `inventory-bot` |
+| Test database | Supabase project `inventory-bot-beta`: test data only, no logins, none of the other apps' tables |
+| Bot and request form | Railway project `inventory-system` (called `agile-endurance` before), service `inventory-bot` |
 | The Sheet being replaced | Google Sheets "LOGBOOK - IN PRODUCTION", tab LOGBOOK |
 | The stock file that reads it | Google Sheets "TrendeTech Inventory" |
 
@@ -24,7 +27,7 @@ This repo is public, so this file has no keys, file IDs or staff names. Find thi
 
 1. **Supabase has every request the LOGBOOK tab shows.** One query rebuilds it ([below](#the-query-that-rebuilds-the-logbook)), so don't import data from the Sheet. It does not have stock numbers.
 2. **The Sheet can't simply be switched off.** "TrendeTech Inventory" imports it. See [What breaks](#what-breaks-if-the-sheet-goes-away).
-3. **Start read-only.** The bot never watches the database, so a status changed by the dashboard would leave the Discord post and its buttons out of date.
+3. **The dashboard is read-only.** The bot never watches the database, so a status changed by the dashboard would leave the Discord post and its buttons out of date.
 4. **Two other apps live in the same Supabase project** (schemas `rsv` and `trendenex`). Renaming or dropping columns on `threads`, `thread_history`, `products` or `employees` can break them and the dashboard.
 5. **A login is not permission.** The other apps' users share the same login system. See [Logins and access](#logins-and-access) before writing any access rule.
 
@@ -54,7 +57,7 @@ These objects exist only in production, not in `inventory-bot-beta`, and their S
 ## How it works today
 
 ```
-Request form → Express + Discord bot (Railway) → Supabase `threads`
+Request form → Express + Discord bot (Railway) → Supabase `threads` → dashboard (reads only)
                                                      │ database webhook
                                                      ▼
                                     Apps Script → LOGBOOK Sheet → TrendeTech Inventory
@@ -83,7 +86,7 @@ wrong or missing. The cause and repair are in [GOALS.md](GOALS.md), section C.
 | `stage1_by`, `stage1_at` | Who first moved it out of PENDING, and when. Set by a trigger |
 | `stage2_by`, `stage2_at` | Who confirmed it or refused the proof, and when. Set by a trigger. Not reliable for CANCELLED, see [Traps](#traps) |
 | `ops_note`, `ops_note_by`, `ops_note_at` | Note by Operations, written in Discord |
-| `pending_action`, `pending_by` | What Sales asked Ops to confirm (SOLD, RETURNED or RESOLVED), and who asked |
+| `pending_action`, `pending_by` | What Sales (SOLD, RETURNED or RESOLVED) or TrendeNex (RECEIVED) asked Ops to confirm, and who asked |
 | `thread_id` | Discord thread. Link: `https://discord.com/channels/<server id>/<thread_id>`. The server id is the bot's Railway variable `DISCORD_GUILD_ID` |
 
 All times are `timestamptz`.
@@ -114,7 +117,7 @@ A **split** is one request where part was sold and part returned.
 
 Rules the business relies on:
 - A Sales item is SOLD only after Ops confirms. Until then it is SOLD_PENDING.
-- For other departments, Ops can mark an item sold directly, without the waiting step.
+- For other departments except TrendeNex, Ops can mark an item sold directly, without the waiting step. Items back from TECH can't be sold.
 - Finished requests (`CONFIRMED:*`, `CANCELLED`) are never reopened. The production database enforces this.
 
 ### The query that rebuilds the LOGBOOK
@@ -188,7 +191,7 @@ Not checked: whether any other file imports the LOGBOOK. Ask Operations before s
 
 ## Logins and access
 
-**What exists.** Supabase Auth has 16 email logins, used by the two other apps:
+**What exists.** Supabase Auth has 16 email logins, used by the two other apps (the dashboard signs in with the reservations app's logins):
 - `rsv` (reservations): `rsv.roster` maps an email to a role and team. `public.rsv_my_role()` returns the role of the signed-in user, or null if they aren't in the roster.
 - `trendenex` (receiving sign-offs): 5 members in `trendenex.profiles`. They read requests only through the view `trendenex.tx_requests`, which limits them to their own department.
 
@@ -200,9 +203,9 @@ Not checked: whether any other file imports the LOGBOOK. Ask Operations before s
 
 **Don't break the other apps:**
 - Leave `trendenex.tx_requests` as it is, even though Supabase's security check flags it. It does its own membership check.
-- Don't turn off the legacy API keys. The bot and the reservations app still use them. Supabase plans to retire those keys in early 2027, so both need moving.
-- For live updates, run `alter publication supabase_realtime add table public.threads`. Never drop and recreate that publication: the reservations app uses it.
-- `threads` has an old read rule for signed-out visitors, `anon_read_tx`, which matches no rows today. Remove it before launch, after checking the TrendeNex app doesn't need it.
+- Don't turn off the legacy API keys yet: the reservations page still uses one. The bot and the reservations app's Discord function moved to new secret keys on 2026-12-22. Supabase plans to retire the legacy keys in early 2027.
+- Live updates are on: `threads` is in the `supabase_realtime` publication. Never drop and recreate that publication: the reservations app uses it.
+- `threads` has an old read rule for signed-out visitors, `anon_read_tx`, which matches no rows today. It is still there: remove it, after checking the TrendeNex app doesn't need it.
 
 **Testing on beta:** its structure differs from production in places. First add `rsv.roster`, `rsv_my_role()` and a few test logins there.
 
@@ -210,15 +213,17 @@ Not checked: whether any other file imports the LOGBOOK. Ask Operations before s
 
 ## Suggested order
 
+The dashboard is built and live. The later steps retire the Sheet.
+
 | Step | Done when |
 |---|---|
-| 1. **Live since 2026-12-16.** Read-only LOGBOOK page, one row per line. Search REQ number, SKU, item, submitter, notes and Ops note. Filter by status, department and date submitted. Open a request to see its history and Discord link | Operations answers real lookups without the Sheet, and a signed-out visitor and a TrendeNex login both get 0 rows |
+| 1. **Live since 2026-12-16.** Read-only LOGBOOK page, one row per line. Search REQ number, SKU, item, submitter, notes and Ops note. Filter by status, department and date submitted. Open a request to see its items and history | Operations answers real lookups without the Sheet, and a signed-out visitor and a TrendeNex login both get 0 rows |
 | 2. Run beside the Sheet | For two weeks, every difference between the two is explained |
 | 3. Move the three stock columns off the Sheet | "TrendeTech Inventory" no longer imports the LOGBOOK |
 | 4. Make the Sheet view-only | Nobody needs it for two weeks |
 | 5. Remove the sync: the `Sync to Google Sheets` webhook on `threads`, then the Apps Script deployment. Leave the reservations app's webhook on | New requests still work |
 
-Recommended: give the dashboard **its own repository and its own service**. A push to `main` here redeploys the live bot.
+The dashboard has **its own repository and its own service** (both `inventory-dashboard`). A push to `main` here redeploys the live bot.
 
 If the dashboard later changes statuses, send the change through the bot so Discord stays correct.
 
@@ -230,7 +235,7 @@ The dashboard went live for `admin` and `operations` only.
 2. Does the dashboard replace only the LOGBOOK, or the stock file too? This decides the size of the project.
 3. Should proof photos be saved from now on? They exist only as Discord links, which expire. Saving them means copying the files to a new **private** storage bucket; the existing bucket is public.
 4. How should Operations correct a mistake in a finished request? Today they type over the Sheet. The dashboard needs a way that records who changed what.
-5. How should a duplicate request be marked? Several of the 21 open questions may be duplicates, and Supabase has no field for that.
+5. How should a duplicate request be marked? Several of the 21 LOGBOOK questions may be duplicates, and Supabase has no field for that.
 
 ---
 

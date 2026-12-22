@@ -33,7 +33,7 @@ Node.js is the engine that runs the bot. You only do this once.
 
 ## PART 2 — Put the project files on your computer
 
-1. Take the entire `inventory-bot` folder from your outputs
+1. Download the project from GitHub (**Code → Download ZIP**), unzip it and name the folder `inventory-bot`
 2. Put it somewhere easy to find — for example:
    - Windows: `C:\Users\YourName\inventory-bot`
    - Mac: `/Users/YourName/inventory-bot`
@@ -56,15 +56,15 @@ Node.js is the engine that runs the bot. You only do this once.
 The `.env` file is where all your secret keys and settings go.
 It never gets shared — it stays only on your computer.
 
-1. Inside the `inventory-bot` folder you'll see a file called `.env.example`
-2. Make a copy of it and name the copy exactly `.env` (no .example at the end)
+1. Inside the `inventory-bot` folder you'll see a file called `.env.beta.example`
+2. Make a copy of it, name the copy exactly `.env`, and change `PORT=3001` in it to `PORT=3000`
    - Windows: right-click → Copy → Paste → rename to `.env`
    - Mac: duplicate the file → rename to `.env`
 3. Open `.env` with any text editor (Notepad on Windows, TextEdit on Mac)
 4. You'll see it looks like this:
    ```
-   DISCORD_TOKEN=your_discord_bot_token_here
-   DISCORD_GUILD_ID=your_server_id_here
+   DISCORD_TOKEN=
+   DISCORD_GUILD_ID=
    ...
    ```
 5. **Leave it open** — you'll fill it in as you go through the steps below.
@@ -101,14 +101,14 @@ This lets you copy IDs from Discord (you need this to fill in the .env file).
    ```
 
 ### 4D. Create your Roles (if you don't have them yet)
-The bot needs 3 roles: **Operations**, **Management**, and **Sales**.
+The bot needs 4 roles: **Operations**, **Management**, **Sales**, and **TrendeNex** (TrendeNex staff).
 If you already have them, skip to step 4E.
 
 1. Click your server name at the top left → **"Server Settings"**
 2. Click **"Roles"** in the left sidebar
 3. Click the **"+"** button to create a new role
 4. Name it **Operations** → Save
-5. Repeat for **Management** and **Sales**
+5. Repeat for **Management**, **Sales**, and **TrendeNex**
 
 ### 4E. Get your Role IDs
 1. In Server Settings → Roles, click on the **Operations** role
@@ -189,16 +189,16 @@ Supabase is a free database that stores your submission records and your product
    SUPABASE_URL=paste_the_url_here
    ```
 
-   **Service Role Key** (scroll down, it's the second key, labelled "service_role") — click "Reveal" then copy:
+   **Secret key** — go to **Settings → API Keys**, create a **secret key** (it starts with `sb_secret_`), then copy it. Don't use the legacy "service_role" key, Supabase is retiring it:
    ```
    SUPABASE_SERVICE_ROLE_KEY=paste_the_key_here
    ```
-   > ⚠️ Keep the service role key secret — it has full database access.
+   > ⚠️ Keep this key secret — it has full database access.
 
 ### 5C. Create the database tables — Step 1 (Threads table)
 1. In Supabase, click **"SQL Editor"** in the left sidebar
 2. Click **"New query"**
-3. Open the file `supabase_schema.sql` from your project folder in a text editor
+3. Get the database schema from the project owner and open it in a text editor. It covers the `threads` table, the request counter and the `employees` table, and is not in this repo yet
 4. Select ALL the text (Ctrl+A / Cmd+A) and copy it
 5. Paste it into the Supabase SQL editor
 6. Click the green **"Run"** button
@@ -210,17 +210,20 @@ Supabase is a free database that stores your submission records and your product
 3. Copy all the text and paste it into the SQL editor
 4. Click **"Run"**
 5. You should see `Success` again ✅
-
-   This also adds 10 sample products. You'll replace these with your real inventory later — for now they're great for testing.
+6. Do the same with `supabase_products_data.sql` — it adds the product list ✅
+7. Do the same with each file in `supabase/migrations/`, one at a time, in name order ✅
 
 ### 5E. Verify your tables were created
 1. Click **"Table Editor"** in the left sidebar
-2. You should see two tables: **threads** and **products**
-3. Click on **products** — you should see the 10 sample rows ✅
+2. You should see the **threads** and **products** tables, among others
+3. Click on **products** — you should see the product rows ✅
 
 ---
 
 ## PART 6 — Google Sheets + Apps Script Setup
+
+> **Deprecated (2026-12-22):** requests are now looked up in `inventory-dashboard`. The Sheet sync is kept only until
+> the stock file stops importing the LOGBOOK, see [HANDOVER.md](HANDOVER.md#suggested-order).
 
 This is where all submission logs get recorded automatically.
 
@@ -229,11 +232,11 @@ This is where all submission logs get recorded automatically.
 2. Click the **"+"** button to create a blank new spreadsheet
 3. Click on the tab at the bottom that says **"Sheet1"**
 4. **Double-click** it and rename it to exactly: `LOGBOOK`
-5. Click on cell **A1** and type these headers across row 1 (one per cell):
+5. Click on cell **A1** and type these headers across row 1 (one per cell), then copy them into row 2 too (the script reads data from row 3 down):
 
-   | A | B | C | D | E | F | G | H | I | J |
-   |---|---|---|---|---|---|---|---|---|---|
-   | ID | Date | Time | Department | Name | SKU | Item Name | QTY | Notes | Status |
+   | A | B | C | D | E | F | G | H | I | J | K | L |
+   |---|---|---|---|---|---|---|---|---|---|---|---|
+   | ID | Date / Time | Department | Name | SKU | Item Name | QTY | Notes | Status | Date Completed | Checked By | Ops Note |
 
 6. Save the sheet (it saves automatically in Google Sheets)
 
@@ -246,13 +249,9 @@ This is where all submission logs get recorded automatically.
 6. Copy all the text and paste it into the Apps Script editor
 
 ### 6C. Set your secret
-1. In the pasted code, find this line near the top:
-   ```javascript
-   var SECRET = 'REPLACE_WITH_YOUR_SECRET';
-   ```
-2. Replace `REPLACE_WITH_YOUR_SECRET` with any random string you make up.
-   For example: `var SECRET = 'YOUR_LONG_RANDOM_SECRET';`
-3. Write down or remember that string — you'll need it for `.env`
+1. In Apps Script, click **Project Settings** (the gear on the left)
+2. Under **Script Properties**, add `WEBHOOK_SECRET` = any long random string you make up. Don't edit the code. Until this is set, the script refuses every call
+3. Write down or remember that string — you'll need it in step 6E
 
 ### 6D. Save and Deploy
 1. Click the **floppy disk icon 💾** (or press Ctrl+S / Cmd+S) to save
@@ -273,19 +272,21 @@ This is where all submission logs get recorded automatically.
     `https://script.google.com/macros/s/ABCDEF.../exec`
 12. Click **"Copy"** to copy it
 
-### 6E. Add to .env
-Paste both values into your `.env` file:
-```
-APPS_SCRIPT_URL=https://script.google.com/macros/s/ABCDEF.../exec
-APPS_SCRIPT_SECRET=YOUR_LONG_RANDOM_SECRET
-```
-(Use your actual URL and the secret string you chose in step 6C)
+### 6E. Connect Supabase to the sheet
+1. In Supabase, go to **Database** → **Webhooks** → create a new webhook
+2. Name: `Sync to Google Sheets`, Table: `threads`, Events: **Insert** and **Update**
+3. Type: **HTTP Request**, Method: **POST**
+4. URL: your Web App URL with `?secret=` and your `WEBHOOK_SECRET` on the end
+5. Header: `Content-Type: application/json`
+6. Save it
+
+Nothing about the sheet goes in `.env`.
 
 ---
 
 ## PART 7 — Final .env Check
 
-Open your `.env` file and make sure every line is filled in. It should look something like this (with your real values):
+Open your `.env` file and make sure the lines below are filled in. It should include something like this (with your real values):
 
 ```
 DISCORD_TOKEN=MTIzNDU2Nzg5...
@@ -296,13 +297,11 @@ DISCORD_MANAGEMENT_ROLE_ID=222333444555666777
 DISCORD_SALES_ROLE_ID=333444555666777888
 DISCORD_TX_ROLE_ID=444555666777888999
 SUPABASE_URL=https://abcdefghijk.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-APPS_SCRIPT_URL=https://script.google.com/macros/s/ABC.../exec
-APPS_SCRIPT_SECRET=YOUR_LONG_RANDOM_SECRET
+SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 PORT=3000
 ```
 
-No line should still say `your_xxx_here`. If any do, go back to the relevant part above.
+None of the lines shown above should be empty. If one is, go back to the relevant part above. (The `DISCORD_TAG_*` and `DISCORD_ADMIN_USER_IDS` lines from the template can stay empty.)
 
 ---
 
@@ -335,29 +334,29 @@ Now let's make sure every part works.
 ### Test 1: The Form
 1. Open your browser and go to: **http://localhost:3000**
 2. You should see the "New Submission" form
-3. Try searching for a SKU — type `SKU` in the SKU field. You should see a dropdown appear with sample products.
+3. Try searching for a SKU — click the `SKU` field. You should see a dropdown appear with products.
 4. Pick one — both SKU and Item Name should fill in automatically.
 
 ### Test 2: Submit a Test Entry
 1. Fill in the form:
    - Department: Sales
-   - Name: Test User
+   - Name: pick one from the list (it comes from the `employees` table)
    - Add 2 items from the dropdown
    - Notes: "This is a test"
-2. Click **"Submit to Discord"**
-3. You should see a green success toast with a submission ID like `SUB-A1B2C3D4`
+2. Click **"Submit to Discord"**, then **"Confirm & Submit"**
+3. You should see a green success toast with a submission ID like `REQ-001`
 4. Go to your Discord server → `#test-forum` channel
-5. A new thread should have appeared with your submission details and buttons ✅
+5. A new thread should have appeared with your submission details and a status menu ✅
 6. Go to your Google Sheet → LOGBOOK tab — new rows should have appeared ✅
 
-### Test 3: Discord Buttons
+### Test 3: Discord Menus
 Make sure your Discord account has one of the roles (Ops, Management, or Sales).
 To assign a role to yourself:
 1. Server Settings → Members → find yourself → click the **"+"** next to your name → add the role
 
 Then in the Discord forum thread:
-- **If you have Ops/Management role**: Click TRANSFERRED — the embed should update and Stage 2 buttons should appear
-- **If you have Sales role**: Click TRANSFERRED — a modal should pop up asking for notes. Fill it in and submit. A proof message should appear in the thread and Confirm/Cancel buttons should appear on the embed.
+- **If you have Ops/Management role**: Choose TRANSFERRED from the menu — the request card should update and a new card with the Stage 2 menu should appear
+- **If you have Sales role**: After TRANSFERRED, choose SOLD from the Sales menu — a popup should ask for a proof photo (notes are optional). Send it. A proof message should appear in the thread, with a Confirm/Cancel menu for Ops.
 
 ---
 
@@ -366,7 +365,7 @@ Then in the Discord forum thread:
 - To **stop** the bot: click in your Terminal and press `Ctrl + C`
 - To **start** it again: run `npm run dev` from the `inventory-bot` folder
 
-> **Important**: The bot only runs while your Terminal is open and `npm run dev` is running. If you close the Terminal, the bot stops. This is fine for testing — for a live production bot you'd host it on a server, but that's a separate step for later.
+> **Important**: The bot only runs while your Terminal is open and `npm run dev` is running. If you close the Terminal, the bot stops. This is fine for testing — the live bot is hosted on Railway, see [README.md](README.md#hosting-railway).
 
 ---
 
@@ -391,10 +390,10 @@ Then in the Discord forum thread:
 → Check your Terminal for error messages. Usually means the Forum Channel ID is wrong.
 
 **Autocomplete doesn't show products**
-→ Make sure `supabase_products.sql` was run successfully. Go to Supabase → Table Editor → products and check rows exist.
+→ Make sure `supabase_products_data.sql` was run successfully. Go to Supabase → Table Editor → products and check rows exist.
 
 **Apps Script error / Sheets not updating**
-→ The Apps Script URL may be wrong, or the SECRET doesn't match. Double-check both values in `.env` match what's in `Code.gs`.
+→ The webhook URL in Supabase may be wrong, or the secret doesn't match. Check that the URL is your Web App URL and that its `?secret=` matches `WEBHOOK_SECRET` in Apps Script's Script Properties.
 
 ---
 
@@ -406,8 +405,8 @@ Here's a summary of what you set up:
 |---|---|
 | **Node.js server** | Runs at localhost:3000, handles form submissions |
 | **HTML Form** | Lets staff submit inventory items with SKU autocomplete |
-| **Discord Bot** | Posts to your #test-forum with buttons for Ops and Sales |
+| **Discord Bot** | Posts to your #test-forum with menus for Ops and Sales |
 | **Supabase** | Stores submission records and your product/SKU list |
 | **Google Sheets** | Logs every submission row for record-keeping |
 
-When you're ready to add your real inventory, go to Supabase → Table Editor → products → and add your actual SKUs and item names.
+To add or change products, go to Supabase → Table Editor → products.

@@ -94,7 +94,7 @@
   <strong>Contents</strong>
   <ol>
     <li><a href="#discord">Discord (bot token, IDs, roles, tags)</a></li>
-    <li><a href="#supabase">Supabase (URL + service role key)</a></li>
+    <li><a href="#supabase">Supabase (URL + secret key)</a></li>
     <li><a href="#sheets">Google Sheets (Apps Script)</a></li>
     <li><a href="#webhook">Supabase Webhook → Apps Script</a></li>
     <li><a href="#verify">Verify setup</a></li>
@@ -131,7 +131,7 @@
   <li><strong>Copy Server ID</strong>.</li>
 </ol>
 
-<h3>1d. Forum Channel ID — <code class="key">DISCORD_FOR_UM_CHANNEL_ID</code></h3>
+<h3>1d. Forum Channel ID — <code class="key">DISCORD_FORUM_CHANNEL_ID</code></h3>
 <ol>
   <li>Create a <strong>Forum</strong> channel in the server if none exists.</li>
   <li>Right-click the forum channel → <strong>Copy Channel ID</strong>.</li>
@@ -165,7 +165,7 @@
       <li>Pending</li><li>Sales</li><li>Tech</li><li>TechTime</li><li>Done</li>
     </ul>
   </li>
-  <li>To get tag IDs, easiest path: in the running bot logs, or via Discord API. If the bot has a helper command, use it. Otherwise:
+  <li>To get tag IDs, use the Discord API or the browser:
     <details>
       <summary>Manual method via browser DevTools</summary>
       <ol>
@@ -191,24 +191,27 @@ DISCORD_TAG_DONE_ID=...</code></pre>
   <li>Copy <strong>Project URL</strong>. Format: <code>https://abcxyz.supabase.co</code></li>
 </ol>
 
-<h3>2b. Service Role Key — <code class="key">SUPABASE_SERVICE_ROLE_KEY</code></h3>
+<h3>2b. Secret Key — <code class="key">SUPABASE_SERVICE_ROLE_KEY</code></h3>
 <ol>
-  <li>Same page → <strong>Project API Keys</strong>.</li>
-  <li>Copy <code>service_role</code> key (the <em>secret</em> one, NOT <code>anon</code>).</li>
+  <li><strong>Project Settings</strong> → <strong>API Keys</strong>.</li>
+  <li>Create or copy a <em>secret</em> key (<code>sb_secret_...</code>). NOT the publishable key, and not the legacy <code>service_role</code> key.</li>
 </ol>
 <div class="panel danger">
-  Service role key bypasses RLS. Never commit it. Never paste it in Discord/Slack. Never put it in frontend code.
+  This key bypasses RLS. Never commit it. Never paste it in Discord/Slack. Never put it in frontend code.
 </div>
 
 <h2 id="sheets">3. Google Sheets (Apps Script)</h2>
-<p>This is what logs every submission into a spreadsheet. Two env vars: <code>APPS_SCRIPT_URL</code> and <code>APPS_SCRIPT_SECRET</code>.</p>
+<div class="panel warn">
+  <strong>Deprecated (2026-12-22):</strong> requests are now looked up in <code>inventory-dashboard</code>. The Sheet sync is kept only until the stock file stops importing the LOGBOOK.
+</div>
+<p>This is what logs every submission into a spreadsheet. No env vars: the Supabase webhook (step 4) calls the script, not the bot.</p>
 
 <h3>3a. Create the Sheet</h3>
 <ol>
   <li>Go to <a href="https://sheets.google.com" target="_blank">sheets.google.com</a> → new blank sheet.</li>
   <li>Rename the bottom tab <code>Sheet1</code> → <strong><code>LOGBOOK</code></strong> (exact, uppercase).</li>
-  <li>In row 1, add headers across columns A–J:
-    <pre><code>ID | Date | Time | Department | Name | SKU | Item Name | QTY | Notes | Status</code></pre>
+  <li>In row 1, add headers across columns A–L, and copy them into row 2 too (the script reads data from row 3 down):
+    <pre><code>ID | Date / Time | Department | Name | SKU | Item Name | QTY | Notes | Status | Date Completed | Checked By | Ops Note</code></pre>
   </li>
 </ol>
 
@@ -219,18 +222,14 @@ DISCORD_TAG_DONE_ID=...</code></pre>
   <li>Open <code>apps-script/Code.gs</code> from this project repo → copy everything → paste into the Apps Script editor.</li>
 </ol>
 
-<h3>3c. Set the secret — <code class="key">APPS_SCRIPT_SECRET</code></h3>
+<h3>3c. Set the secret — <code class="key">WEBHOOK_SECRET</code></h3>
 <ol>
-  <li>Near the top of <code>Code.gs</code>, find:
-    <pre><code>var SECRET = 'REPLACE_WITH_YOUR_SECRET';</code></pre>
-  </li>
-  <li>Replace with any random string. Example:
-    <pre><code>var SECRET = 'YOUR_LONG_RANDOM_SECRET';</code></pre>
-  </li>
-  <li>Save (Ctrl+S). Remember this string — you'll paste it in three places: here, <code>.env.beta</code>, and the Supabase webhook URL (step 4).</li>
+  <li>In Apps Script: <strong>Project Settings</strong> (gear) → <strong>Script Properties</strong>.</li>
+  <li>Add <code>WEBHOOK_SECRET</code> = a long random string. Don't edit <code>Code.gs</code>. Until it is set, the script refuses every call.</li>
+  <li>Save. Remember this string — you'll also paste it in the Supabase webhook URL (step 4).</li>
 </ol>
 
-<h3>3d. Deploy as Web App — <code class="key">APPS_SCRIPT_URL</code></h3>
+<h3>3d. Deploy as Web App</h3>
 <ol>
   <li>Click blue <strong>Deploy</strong> button (top right) → <strong>New deployment</strong>.</li>
   <li>Gear icon next to "Select type" → <strong>Web app</strong>.</li>
@@ -246,12 +245,8 @@ DISCORD_TAG_DONE_ID=...</code></pre>
   <li>Copy the resulting URL: <code>https://script.google.com/macros/s/XXX.../exec</code></li>
 </ol>
 
-<h3>3e. Paste both into <code>.env.beta</code></h3>
-<pre><code>APPS_SCRIPT_URL=https://script.google.com/macros/s/XXX.../exec
-APPS_SCRIPT_SECRET=YOUR_LONG_RANDOM_SECRET</code></pre>
-
 <div class="panel warn">
-  <strong>Every time you edit <code>Code.gs</code></strong> you must create a <strong>New Deployment</strong> (not just Save). "Manage deployments" doesn't pick up code changes. New deployments get new URLs — update <code>.env.beta</code> and the Supabase webhook URL accordingly.
+  <strong>Every time you edit <code>Code.gs</code></strong>, release it with <strong>Deploy → Manage deployments → edit (pencil) → Version: New version → Deploy</strong> (not just Save). This keeps the same URL. Do NOT use "New deployment": it makes a new URL the Supabase webhook doesn't call.
 </div>
 
 <h2 id="webhook">4. Supabase Webhook → Apps Script</h2>
@@ -280,17 +275,17 @@ APPS_SCRIPT_SECRET=YOUR_LONG_RANDOM_SECRET</code></pre>
 </ol>
 
 <div class="panel danger">
-  <strong>Secret must match exactly</strong> between <code>Code.gs</code> and the webhook URL query string. Mismatch = Apps Script silently rejects writes; the sheet won't update and nothing useful is logged.
+  <strong>Secret must match exactly</strong> between the <code>WEBHOOK_SECRET</code> script property and the webhook URL query string. Mismatch = Apps Script silently rejects writes; the sheet won't update and nothing useful is logged.
 </div>
 
 <h3>Test the webhook</h3>
 <ol>
-  <li>Insert a test row in the <code>threads</code> table (Table Editor → Insert).</li>
+  <li>Insert a test row in the <code>threads</code> table (Table Editor → Insert), with at least one item in <code>items</code>, e.g. <code>[{"sku":"TEST","qty":1}]</code>.</li>
   <li>Watch the <code>LOGBOOK</code> sheet — a new row should appear within ~1–2 seconds.</li>
   <li>If nothing appears:
     <ul>
       <li>Supabase → <strong>Database → Webhooks → [your hook] → Logs</strong> — look for 4xx/5xx responses.</li>
-      <li>Verify the <code>?secret=</code> in the URL matches <code>SECRET</code> in <code>Code.gs</code> exactly (case-sensitive).</li>
+      <li>Verify the <code>?secret=</code> in the URL matches the <code>WEBHOOK_SECRET</code> script property exactly (case-sensitive).</li>
       <li>Apps Script editor → <strong>Executions</strong> tab — see if it ran and what it logged.</li>
       <li>Confirm the sheet tab is named exactly <code>LOGBOOK</code>.</li>
     </ul>
@@ -304,8 +299,8 @@ APPS_SCRIPT_SECRET=YOUR_LONG_RANDOM_SECRET</code></pre>
     <pre><code>git check-ignore .env.beta</code></pre>
     Should print <code>.env.beta</code>.
   </li>
-  <li>Start the bot in beta mode (check <code>package.json</code> scripts for the right command, e.g. <code>npm run start:beta</code>).</li>
-  <li>Bot should log "Logged in as &lt;botname&gt;" with no missing-env errors.</li>
+  <li>Start the bot in beta mode: <code>npm run dev:beta</code>.</li>
+  <li>Bot should log "Discord bot ready as &lt;botname&gt;" with no missing-env errors.</li>
 </ol>
 
 <div class="panel ok">

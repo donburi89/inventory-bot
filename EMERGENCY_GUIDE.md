@@ -1,7 +1,7 @@
 # 🚨 Emergency Logbook Manual Operation Guide
 
 > [!WARNING]
-> Use this guide **only** when the Inventory Dashboard or Bot is completely down (e.g., you see "Interaction Failed" or the dashboard website will not load).
+> Use this guide **only** when the request form or Bot is completely down (e.g., you see "Interaction Failed" or the form website will not load).
 
 ---
 
@@ -39,15 +39,15 @@ Since there is no dropdown to use, you must reply to your own thread to log acti
 
 ## 🟢 Phase 2: System Recovery (For Staff & Admins)
 
-Once the system is back online, the manual logs must be synchronized back into the permanent "Logbook" (Google Sheets).
+Once the system is back online, the manual logs must be synchronized back into the permanent records (Supabase, shown on the inventory dashboard).
 
 ### Option A: Small Outages (1-2 threads)
 *Best for Staff to quickly handle their own submissions.*
 
-1.  Open the Web Dashboard.
+1.  Open the request form.
 2.  Fill out the form exactly as you did in your manual thread.
 3.  Submit to let the bot create a **new official thread**.
-4.  Ask Operations to choose `TRANSFERRED` in the new thread. Sales then chooses `SOLD`, `RETURNED` or `SPLIT` and uploads the proof again. For other departments, Operations chooses the result.
+4.  Ask Operations to choose `TRANSFERRED` in the new thread. Sales then chooses `SOLD`, `RETURNED` or `SPLIT` and uploads the proof again. For TrendeNex, TrendeNex chooses `RECEIVED` with a photo and Operations confirms. For other departments, Operations chooses the result.
 5.  **Delete** your old manual thread to avoid confusion.
 
 ### Option B: Large Outages (Many threads)
@@ -58,4 +58,4 @@ Once the system is back online, the manual logs must be synchronized back into t
 
 1.  **Staff:** Leave your manual threads as they are.
 2.  **Admin:** Review the manual threads and enter the data directly into the **Supabase Table Editor**.
-3.  **Automatic Sync:** Once the Admin saves the row in Supabase, the system's webhooks will automatically push the correct data to Google Sheets.
+3.  **Automatic Sync:** Once the Admin saves the row in Supabase, the system's webhooks will automatically push it to Google Sheets. A new row always arrives there as PENDING, so save it as PENDING first, then set the real status in a second save. For a split, fill in `item_resolutions` in that same second save.

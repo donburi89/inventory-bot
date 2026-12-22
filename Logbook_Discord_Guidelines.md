@@ -17,7 +17,7 @@ Permissions are strictly enforced based on department.
 *   **Approval:** Requires Operations Approval (Except Sunday Stage 1).
 
 ### 🛠️ Operations
-*   **Allowed Actions:** Assignment steps, results for non-Sales requests (including Change status), and confirming or rejecting Sales proof.
+*   **Allowed Actions:** Assignment steps, results for non-Sales requests except TrendeNex, Change status on non-Sales requests, and confirming or rejecting Sales and TrendeNex proof.
 *   **Approval:** **Instant Approval** (Operations is the final authority).
 
 ---
@@ -28,7 +28,7 @@ Permissions are strictly enforced based on department.
 *   **Coloured cards below it:** one for each update. The name and date are on the last line.
 *   **Dropdown:** there is only one in the post. For a new request, or one that is back to PENDING, it is on the top card. After that, it is on the latest step card. Each choice explains what it does.
 *   **Finished steps stay readable:** when a step is done, its card loses its dropdown but stays in the post, so you can see who did what and when.
-*   **Tags:** the card tags the team that has to act next (Sales or Operations).
+*   **Tags:** the card tags the team that has to act next (Sales, Operations or TrendeNex).
 
 **Card colours**
 *   🟡 Yellow: TRANSFERRED
@@ -63,7 +63,7 @@ Operations chooses a status from the dropdown (e.g., Transferred / TechTime). Sa
 *   **Other Depts:** Ops handles resolution directly. Items back from TECH can only be RETURNED or REPAIRED, not SOLD.
 
 4️⃣ **Final Step**
-Operations chooses **Confirm** to close the ticket, or **Cancel** to reject the proof and send it back to Sales. This includes Sunday submissions (approved the next day).
+Operations chooses **Confirm** to close the ticket, or **Cancel** to reject the proof and send it back to Sales (or to TrendeNex, for its own requests). This includes Sunday submissions (approved the next day).
 
 ---
 
@@ -103,7 +103,7 @@ Operations chooses **Confirm** to close the ticket, or **Cancel** to reject the 
 ---
 
 # 🚨 EMERGENCY MANUAL OPERATIONS
-*Use this protocol ONLY if the Bot or Dashboard is completely down.*
+*Use this protocol ONLY if the Bot or HTML Form is completely down.*
 
 ## 🛑 Phase 1: During the Outage (For All Staff)
 When automated systems are down, all tracking moves to Discord manually.
@@ -134,9 +134,9 @@ Since there is no dropdown, reply to your own thread to log actions:
 *Once the system is back online, manual logs must be synced.*
 
 ### For Staff (1-2 threads):
-1.  Open the **Web Dashboard Form**.
+1.  Open the **HTML Form**.
 2.  Fill it out exactly like your manual thread and submit.
-3.  Ask Operations to choose TRANSFERRED in the **new** official thread. Sales then chooses SOLD, RETURNED or SPLIT and uploads the proof again. For other departments, Operations chooses the result.
+3.  Ask Operations to choose TRANSFERRED in the **new** official thread. Sales then chooses SOLD, RETURNED or SPLIT and uploads the proof again. For TrendeNex, TrendeNex chooses RECEIVED with a photo and Operations confirms. For other departments, Operations chooses the result.
 4.  **Delete** your old manual thread.
 
 ### For Admins (Large Outages):

@@ -1,5 +1,8 @@
 # Fix: Discord Button Interaction Timeouts (Railway + Internet Latency)
 
+> **Obsolete (checked 2026-12-22).** This plan was applied on 2026-05-04 (`119e478`) and undone on 2026-05-06 (`fb9a11f`).
+> The code does not follow it: `handleButton` reads the database before acknowledging, and there is no 2-second timeout.
+
 ## Background
 
 Discord gives your bot exactly **3 seconds** to acknowledge every interaction (button click or modal submit) before it marks it as "Interaction Failed". The 3-second clock starts at Discord's servers — **not** when your Railway bot receives the event. So with a slow Railway ↔ Discord WebSocket connection or a sluggish Supabase query, your handler burns through that budget before it even calls `deferReply()` or `showModal()`.

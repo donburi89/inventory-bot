@@ -4,6 +4,11 @@ A full-stack inventory tracking system with an HTML submission form, Discord bot
 
 > **Status: live in production on [Railway](https://railway.com).** Every push to `main` redeploys automatically. See [Hosting (Railway)](#hosting-railway).
 
+> **Google Sheets is deprecated (decided 2026-12-22).** Going forward, requests are looked up in
+> [`inventory-dashboard`](https://github.com/donburi89/inventory-dashboard) (private repo), and new features go there, not into the LOGBOOK Sheet.
+> **Don't switch the Sheet sync off yet:** the stock file "TrendeTech Inventory" still imports the LOGBOOK.
+> Remaining steps: [HANDOVER.md](HANDOVER.md#suggested-order).
+
 ---
 
 ## Architecture Overview
@@ -29,7 +34,7 @@ The bot and the form run as one Node process on Railway.
 
 | | |
 |---|---|
-| Project / service | `agile-endurance` / `inventory-bot` |
+| Project / service | `inventory-system` / `inventory-bot` |
 | Environment | `production` |
 | Source | GitHub `donburi89/inventory-bot`, branch `main` (auto-deploy on push) |
 | Region | Southeast Asia (Singapore), 1 replica |
@@ -39,7 +44,7 @@ The bot and the form run as one Node process on Railway.
 
 ### Deploying a change
 1. Test it locally against the beta bot first (see [README_BETA.md](README_BETA.md)).
-2. Merge into `main` (e.g. via a PR from `beta`).
+2. Merge `beta` into `main` locally and push (no pull requests).
 3. Railway builds and swaps in the new deployment. Watch it under the service's **Deployments** tab.
 
 ### Environment variables
@@ -60,7 +65,7 @@ Set in Railway under the service's **Variables** tab, not in a file. Changing a 
 ### Logs, restarts, rollbacks
 - **Logs**: service → **Deployments** → pick a deployment → **View logs**. A healthy start prints `🚀 Server running at ...`.
 - **Restart**: on the active deployment, use **Restart** (no rebuild).
-- **Roll back**: on an earlier successful deployment, use **Redeploy** / **Rollback**. Don't go back to a version from before the dropdowns (2026-12-16): it can't read posts with the new cards, so those requests get stuck. Fix forward instead.
+- **Roll back**: on an earlier successful deployment, use **Redeploy** / **Rollback**. Don't go back to a version from before the dropdowns: it can't read posts with the new cards, so those requests get stuck. Fix forward instead.
 
 If the bot is down, follow [EMERGENCY_GUIDE.md](EMERGENCY_GUIDE.md) for manual logbook operation.
 
@@ -68,7 +73,7 @@ If the bot is down, follow [EMERGENCY_GUIDE.md](EMERGENCY_GUIDE.md) for manual l
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 20+
 - A Discord server where you have Admin rights
 - A Supabase project (free tier works)
 - A Google account with access to Google Sheets
@@ -106,8 +111,8 @@ In Discord: **Settings → Advanced → Developer Mode ON**
 
 1. Go to https://supabase.com → create a new project
 2. Note your **Project URL** → `SUPABASE_URL`
-3. Go to **Settings → API** → copy the **service_role** key → `SUPABASE_SERVICE_ROLE_KEY`
-4. Go to **SQL Editor** → paste contents of `supabase_schema.sql` → Run
+3. Go to **Settings → API Keys** → create a **secret key** (`sb_secret_...`) → `SUPABASE_SERVICE_ROLE_KEY`. Don't use the legacy `service_role` key: Supabase is retiring it
+4. The base schema (`supabase_schema.sql`) is not in this repo, so a new database can't be built from the repo alone. On top of the base schema, run the files in `supabase/migrations/` in name order
 
 ---
 
@@ -118,9 +123,9 @@ No Google Cloud Console. No service accounts. No JSON keys.
 ### 3a. Create the Spreadsheet
 1. Create a new Google Sheet
 2. Rename the first tab to: `LOGBOOK`
-3. Add these headers in row 1:
+3. Add these headers in row 2 (the script treats rows 1 and 2 as headers):
    ```
-   A: ID  B: Date  C: Time  D: Department  E: Name  F: SKU  G: QTY  H: Notes  I: Status
+   A: ID  B: Date and time  C: Department  D: Name  E: SKU  F: Item name  G: QTY  H: Notes  I: Status  J: Date completed  K: Checked by  L: Ops note
    ```
 
 ### 3b. Add the Apps Script
@@ -182,7 +187,7 @@ npm run dev        # reads .env (auto-restart)
 npm start          # what Railway runs
 ```
 
-Open http://localhost:3000 to see the form.
+Open http://localhost:3000 to see the form (with `.env.beta.example`, `PORT` is 3001: http://localhost:3001).
 
 ---
 
@@ -190,16 +195,19 @@ Open http://localhost:3000 to see the form.
 
 | Choice | Ops/Management | Sales |
 |---|---|---|
-| TRANSFERRED (Stage 1) | ✅ Direct (no proof) | ✅ Modal required |
+| TRANSFERRED (Stage 1) | ✅ Direct (no proof) | ✅ Only on a Sunday, on a Sales request submitted on a Sunday, modal required |
 | TECH (not on Sales requests) | ✅ | ❌ |
 | TECHTIME | ✅ | ❌ |
 | CANCELLED | ✅ | ❌ |
-| SOLD | ❌ | ✅ Modal required |
-| RETURNED | ❌ | ✅ Modal required |
-| REPAIRED | ❌ | ✅ Modal required |
+| SOLD | ✅ Direct, not on Sales requests | ✅ Modal required |
+| RETURNED | ✅ Direct, not on Sales requests | ✅ Modal required |
+| REPAIRED | ✅ Direct, not on Sales requests | ❌ |
+| SPLIT (some sold, some returned) | ❌ | ✅ Modal required |
 | SOLD after TECH | ❌ not offered | ❌ |
-| Change Status | ✅ (reverts to Stage 1) | ❌ |
+| Change Status | ✅ not on Sales requests (reverts to Stage 1) | ❌ |
 | Confirm / Cancel | ✅ | ❌ |
+
+TrendeNex requests differ: Ops can only choose TRANSFERRED or CANCELLED, then TrendeNex (`DISCORD_TX_ROLE_ID`) chooses RECEIVED with proof, and Ops chooses Confirm or Cancel on that proof.
 
 ---
 
@@ -208,18 +216,19 @@ Open http://localhost:3000 to see the form.
 ```
 PENDING
   │
-  ├─ Ops clicks directly ──────────────► TRANSFERRED / TECH / TECHTIME / CANCELLED
-  │                                           │
-  │                                           ▼
-  │                                      Stage 2 menu shown
+  ├─ Ops chooses CANCELLED ─────────────► CANCELLED (closed)
   │
-  └─ Sales clicks (with proof modal)
+  └─ Ops chooses TRANSFERRED / TECH / TECHTIME
         │
-        ▼
-   PENDING CONFIRMATION: [ACTION]
+        ├─ Not Sales or TrendeNex: Ops chooses SOLD / RETURNED / REPAIRED ─► CONFIRMED:[ACTION]
         │
-        ├─ Ops: Confirm ────────────────► CONFIRMED: [ACTION]  (Sheets updated)
-        └─ Ops: Cancel ─────────────────► Stage 2 menu restored
+        └─ Sales chooses SOLD / RETURNED / SPLIT, or TrendeNex chooses RECEIVED (with proof modal)
+              │
+              ▼
+           [ACTION]_PENDING  (SPLIT is saved as RESOLVED)
+              │
+              ├─ Ops: Confirm ──────────► CONFIRMED:[ACTION]  (Sheets updated)
+              └─ Ops: Cancel ───────────► REJECTED_BY_OPS, proof menu restored
 ```
 
 ---
@@ -240,7 +249,8 @@ inventory-bot/
 │   │   ├── discord-client.js     # Shared Discord client
 │   │   ├── interactions.js       # Routes buttons/modals to handlers/
 │   │   ├── handlers/             # buttons.js, modals.js
-│   │   ├── messages.js           # Embed + step menu builders
+│   │   ├── messages.js           # Card + step menu builders
+│   │   ├── columns.js            # Aligned columns on the request card
 │   │   ├── modals.js             # Modal definitions
 │   │   ├── permissions.js        # Role checks
 │   │   ├── thread-title.js       # Thread titles + forum tags
