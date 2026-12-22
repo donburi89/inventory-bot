@@ -197,13 +197,18 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
 
   let splitSummary = '';
   let splitTable = '';
+  let finalResolutions = [];
   if (action === 'RESOLVED') {
     const draft = await getResolutionDraft(submissionId);
-    const finalResolutions = draft ? draft.entries : [];
+    // The draft is cleared once saved; on a retry, reuse the breakdown already stored.
+    finalResolutions = draft ? draft.entries : (threadRecord?.item_resolutions ?? []);
+    if (finalResolutions.length === 0) {
+      return interaction.editReply({ content: '⚠️ The split breakdown is missing. Please click **Split** again.' });
+    }
     const totalSold = finalResolutions.reduce((sum, r) => sum + r.sold, 0);
     const totalRet = finalResolutions.reduce((sum, r) => sum + r.returned, 0);
     splitSummary = ` (${totalSold} Sold / ${totalRet} Returned across ${finalResolutions.length} SKU${finalResolutions.length > 1 ? 's' : ''})`;
-    
+
     if (finalResolutions.length > 0) {
       const tableLines = ['\nSKU                | S  | R  | Name', '-------------------|----|----|------------------------------------'];
       for (const r of finalResolutions) {
@@ -223,7 +228,21 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
     photoUrls.join('\n'),
   ].filter(Boolean).join('\n');
 
-  const proofMsg = await starterMsg.channel.send({ content: proofContent });
+  // Discord rejects messages over 2000 chars; refuse before anything is saved.
+  if (proofContent.length > 2000) {
+    return interaction.editReply({ content: '⚠️ This proof is too long for one Discord message. Please shorten your notes (or upload fewer photos) and submit again.' });
+  }
+
+  // Save first: if this fails, nothing is posted and the user sees an error.
+  if (action === 'RESOLVED') {
+    await setPendingResolution(submissionId, finalResolutions, userName);
+  } else {
+    await setPendingAction(submissionId, action, userName);
+    await updateThreadStatus(submissionId, `${action}_PENDING`, userName);
+  }
+
+  // parse: [] — user notes and form fields must never ping @everyone, roles or users.
+  const proofMsg = await starterMsg.channel.send({ content: proofContent, allowedMentions: { parse: [] } });
   const statusLine = `📸 **${userName}** prompted **${action}**${splitSummary} from **${department}** — ${date}, ${time}\n[📎 View proof (${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''})](${proofMsg.url})${notes ? `\n> ${notes}` : ''}\n⏳ Awaiting Ops confirmation`;
   const updatedEmbed = buildStatusEmbed(embed, statusLine);
 
@@ -233,14 +252,6 @@ async function handleSalesProofModal(interaction, customId, userName, date, time
   } catch (err) {
     console.error('Embed edit failed:', err.message);
     return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
-  }
-
-  if (action === 'RESOLVED') {
-    const draft = await getResolutionDraft(submissionId);
-    await setPendingResolution(submissionId, draft ? draft.entries : [], userName);
-  } else {
-    await setPendingAction(submissionId, action, userName);
-    await updateThreadStatus(submissionId, `${action}_PENDING`, userName);
   }
 
   await cleanThreadButtons(starterMsg.channel);
@@ -319,7 +330,18 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
     photoUrls.join('\n'),
   ].filter(Boolean).join('\n');
 
-  const proofMsg = await starterMsg.channel.send({ content: proofContent });
+  // Discord rejects messages over 2000 chars; refuse before anything is saved.
+  if (proofContent.length > 2000) {
+    return interaction.editReply({ content: '⚠️ This proof is too long for one Discord message. Please shorten your notes (or upload fewer photos) and submit again.' });
+  }
+
+  // Save first: if this fails, nothing is posted and the user sees an error.
+  if (action === 'TRANSFERRED') {
+    await updateThreadStatus(submissionId, 'TRANSFERRED_SUNDAY', userName);
+  }
+
+  // parse: [] — user notes and form fields must never ping @everyone, roles or users.
+  const proofMsg = await starterMsg.channel.send({ content: proofContent, allowedMentions: { parse: [] } });
 
   if (action === 'TRANSFERRED') {
     const statusLine = `🔄 **TRANSFERRED** — prompted by **${userName}** (Sales/Sunday) — ${date}, ${time}\n[📎 View proof (${photoUrls.length} photo${photoUrls.length > 1 ? 's' : ''})](${proofMsg.url})${notes ? `\n> ${notes}` : ''}`;
@@ -332,7 +354,6 @@ async function handleSundayProofModal(interaction, customId, userName, date, tim
       return interaction.editReply({ content: '⚠️ Could not update the embed. Please try again.' });
     }
 
-    await updateThreadStatus(submissionId, 'TRANSFERRED_SUNDAY', userName);
     updateThreadTitle(submissionId, 'TRANSFERRED').catch(e => console.error('Title update failed:', e));
 
     await cleanThreadButtons(starterMsg.channel);

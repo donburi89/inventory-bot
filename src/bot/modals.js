@@ -19,6 +19,7 @@ function stage2ProofModal(submissionId, action) {
     .setCustomId('action_notes')
     .setStyle(TextInputStyle.Paragraph)
     .setRequired(false)
+    .setMaxLength(1000) // the handler also checks the whole proof message fits Discord's 2000 chars
     .setPlaceholder(`Any context about this ${action.toLowerCase()}…`);
 
   const notesLabel = new LabelBuilder()
@@ -54,6 +55,7 @@ function sundayProofModal(submissionId, action) {
     .setCustomId('sunday_notes')
     .setStyle(TextInputStyle.Paragraph)
     .setRequired(false)
+    .setMaxLength(1000) // the handler also checks the whole proof message fits Discord's 2000 chars
     .setPlaceholder(`Any context about this ${action.toLowerCase()}…`);
 
   const notesLabel = new LabelBuilder()

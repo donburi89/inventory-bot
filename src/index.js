@@ -1,4 +1,5 @@
-require('dotenv').config();
+// Env vars are loaded by the npm script (-r dotenv/config), never here: loading .env
+// again would fill any key missing from .env.beta with its production value.
 const express = require('express');
 const cors    = require('cors');
 const path    = require('path');
@@ -6,7 +7,6 @@ const path    = require('path');
 const submitRoute   = require('./routes/submit');
 const productsRoute = require('./routes/products');
 const employeesRoute = require('./routes/employees');
-const logsRoute     = require('./routes/logs');
 const { login }     = require('./bot/client');
 
 const app  = express();
@@ -20,7 +20,6 @@ app.use(express.static(path.join(__dirname, '../public')));
 app.use('/api', submitRoute);
 app.use('/api', productsRoute);
 app.use('/api', employeesRoute);
-app.use('/api', logsRoute);
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, '../public/index.html'));
