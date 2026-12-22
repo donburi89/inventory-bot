@@ -29,7 +29,7 @@ The bot and the form run as one Node process on Railway.
 
 | | |
 |---|---|
-| Project / service | `agile-endurance` / `inventory-bot` |
+| Project / service | `inventory-system` / `inventory-bot` |
 | Environment | `production` |
 | Source | GitHub `donburi89/inventory-bot`, branch `main` (auto-deploy on push) |
 | Region | Southeast Asia (Singapore), 1 replica |
@@ -105,7 +105,7 @@ In Discord: **Settings → Advanced → Developer Mode ON**
 
 1. Go to https://supabase.com → create a new project
 2. Note your **Project URL** → `SUPABASE_URL`
-3. Go to **Settings → API** → copy the **service_role** key → `SUPABASE_SERVICE_ROLE_KEY`
+3. Go to **Settings → API Keys** → create a **secret key** (`sb_secret_...`) → `SUPABASE_SERVICE_ROLE_KEY`. Don't use the legacy `service_role` key: Supabase is retiring it
 4. Go to **SQL Editor** → paste contents of `supabase_schema.sql` → Run
 
 ---

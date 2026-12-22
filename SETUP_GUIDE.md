@@ -189,11 +189,11 @@ Supabase is a free database that stores your submission records and your product
    SUPABASE_URL=paste_the_url_here
    ```
 
-   **Service Role Key** (scroll down, it's the second key, labelled "service_role") — click "Reveal" then copy:
+   **Secret key** — go to **Settings → API Keys**, create a **secret key** (it starts with `sb_secret_`), then copy it. Don't use the legacy "service_role" key, Supabase is retiring it:
    ```
    SUPABASE_SERVICE_ROLE_KEY=paste_the_key_here
    ```
-   > ⚠️ Keep the service role key secret — it has full database access.
+   > ⚠️ Keep this key secret — it has full database access.
 
 ### 5C. Create the database tables — Step 1 (Threads table)
 1. In Supabase, click **"SQL Editor"** in the left sidebar
@@ -295,7 +295,7 @@ DISCORD_OPS_ROLE_ID=111222333444555666
 DISCORD_MANAGEMENT_ROLE_ID=222333444555666777
 DISCORD_SALES_ROLE_ID=333444555666777888
 SUPABASE_URL=https://abcdefghijk.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 APPS_SCRIPT_URL=https://script.google.com/macros/s/ABC.../exec
 APPS_SCRIPT_SECRET=myInventoryBot2024xZ
 PORT=3000

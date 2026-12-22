@@ -14,7 +14,7 @@ This repo is public, so this file has no keys, file IDs or staff names. Find thi
 |---|---|
 | Production database | Supabase project `inventory-bot` |
 | Test database | Supabase project `inventory-bot-beta`: 11 requests, no logins, none of the other apps' tables |
-| Bot and request form | Railway project `agile-endurance`, service `inventory-bot` |
+| Bot and request form | Railway project `inventory-system` (called `agile-endurance` before), service `inventory-bot` |
 | The Sheet being replaced | Google Sheets "LOGBOOK - IN PRODUCTION", tab LOGBOOK |
 | The stock file that reads it | Google Sheets "TrendeTech Inventory" |
 
@@ -198,7 +198,8 @@ Not checked: whether any other file imports the LOGBOOK. Ask Operations before s
 
 **Don't break the other apps:**
 - Leave `trendenex.tx_requests` as it is, even though Supabase's security check flags it. It does its own membership check.
-- Don't turn off the legacy API keys. The bot and the reservations app still use them. Supabase plans to retire those keys in early 2027, so both need moving.
+- Don't turn off the legacy API keys yet: the reservations page still uses one. The bot and the reservations app's Discord function moved to new secret keys on 2026-12-22. Supabase plans to retire the legacy keys in early 2027.
+- PQC (the quality check system) reads the requests in `TECH` through the Edge Function `pqc-open-requests`, and the trigger `tell_pqc_about_tech` on `threads` tells it when a request becomes `TECH`. On beta only so far. Check PQC before renaming the status `TECH` or changing `submission_id` or `thread_id`.
 - For live updates, run `alter publication supabase_realtime add table public.threads`. Never drop and recreate that publication: the reservations app uses it.
 - `threads` has an old read rule for signed-out visitors, `anon_read_tx`, which matches no rows today. Remove it before launch, after checking the TrendeNex app doesn't need it.
 
