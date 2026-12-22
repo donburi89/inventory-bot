@@ -21,10 +21,10 @@ const call = (headers: Record<string, string> = {}) => { calls = []; return hand
 const list = (rows: unknown[], total: number | string = rows.length) =>
   new Response(JSON.stringify(rows), { headers: { "Content-Range": (rows.length ? "0-" + (rows.length - 1) : "*") + "/" + total } });
 const ROWS = [
-  { id: 7, department: "Operations", status: "TECH", notes: "n", ops_note: null, created_at: "2026-12-01T00:00:00+00:00",
-    submitter_name: "SOMEONE", thread_id: "123", message_id: "456", updated_by: "X", stage1_by: "Y",
+  { id: 7, submission_id: "REQ-007", thread_id: "1584730170093469912", department: "Operations", status: "TECH", notes: "n", ops_note: null, created_at: "2026-12-01T00:00:00+00:00",
+    submitter_name: "SOMEONE", message_id: "456", updated_by: "X", stage1_by: "Y",
     items: [{ sku: "A1", item_name: "Thing", qty: 3, price: 999, serial: "SECRET" }, { sku: "B2", item_name: "Other", qty: 1 }] },
-  { id: 9, department: "Tech", status: "PENDING", notes: null, ops_note: "ops", created_at: "2026-12-02T00:00:00+00:00", items: "not a list" },
+  { id: 9, submission_id: "REQ-009", thread_id: "1584484391101665281", department: "Tech", status: "TECH", notes: null, ops_note: "ops", created_at: "2026-12-02T00:00:00+00:00", items: "not a list" },
 ];
 
 Deno.env.set("SUPABASE_URL", "http://db.test");
@@ -53,15 +53,16 @@ answer = () => list(ROWS);
 r = await call({ "x-pqc-key": WORD });
 let b = await r.json();
 ok(r.status === 200 && b.requests.length === 2 && b.complete === true, "right word: 200, both requests, complete", [r.status, b.requests.length]);
-ok(JSON.stringify(Object.keys(b.requests[0])) === JSON.stringify(["id", "department", "status", "items", "notes", "ops_note", "created_at"]), "only the 7 allowed columns go out", Object.keys(b.requests[0]));
+ok(JSON.stringify(Object.keys(b.requests[0])) === JSON.stringify(["id", "submission_id", "thread_id", "department", "status", "items", "notes", "ops_note", "created_at"]), "only the 9 allowed columns go out", Object.keys(b.requests[0]));
 ok(JSON.stringify(b.requests[0].items) === JSON.stringify([{ sku: "A1", item_name: "Thing", qty: 3 }, { sku: "B2", item_name: "Other", qty: 1 }]), "items: only sku, item_name, qty, in the same order", b.requests[0].items);
-ok(!/SOMEONE|SECRET|999|thread_id|message_id|stage1_by/.test(JSON.stringify(b)), "nothing else from the row leaks out");
+ok(b.requests[0].submission_id === "REQ-007" && b.requests[0].thread_id === "1584730170093469912", "the REQ number and the Discord thread go out, the thread as text (too long for a number)");
+ok(!/SOMEONE|SECRET|999|message_id|stage1_by/.test(JSON.stringify(b)), "nothing else from the row leaks out");
 ok(Array.isArray(b.requests[1].items) && b.requests[1].items.length === 0, "items that are not a list become an empty list");
 ok(r.headers.get("cache-control") === "no-store", "the answer is not to be cached");
 ok(calls.length === 1 && calls[0].method === "GET", "one database call, a read");
 const u = new URL(calls[0].url);
-ok(u.pathname === "/rest/v1/threads" && u.searchParams.get("select") === "id,department,status,items,notes,ops_note,created_at" &&
-  u.searchParams.get("status") === "in.(PENDING,TECH,TECHTIME)", "the read asks only for the 7 columns and the 3 open statuses", calls[0].url);
+ok(u.pathname === "/rest/v1/threads" && u.searchParams.get("select") === "id,submission_id,thread_id,department,status,items,notes,ops_note,created_at" &&
+  u.searchParams.get("status") === "eq.TECH", "the read asks only for the 9 columns and the status TECH", calls[0].url);
 ok(calls[0].headers.apikey === "legacy-key" && calls[0].headers.Authorization === "Bearer legacy-key", "legacy key: sent the legacy way");
 ok(calls[0].headers.Prefer === "count=exact", "the read asks Supabase for the true total");
 ok(!JSON.stringify(b).includes("legacy-key") && !JSON.stringify(b).includes(WORD), "the answer holds neither the logbook's key nor the secret word");
@@ -89,7 +90,7 @@ const flag = async (res: Response) => { answer = () => res; const x = await (awa
 ok(JSON.stringify(await flag(list(many(50), 60))) === "[50,false]", "Supabase cut the list at 50 of 60: complete = false");
 ok(JSON.stringify(await flag(list(many(1000), 1500))) === "[1000,false]", "1000 of 1500: complete = false");
 ok(JSON.stringify(await flag(list(many(1000), 1000))) === "[1000,true]", "exactly 1000 of 1000: complete = true");
-ok(JSON.stringify(await flag(list([], 0))) === "[0,true]", "no open request (*/0): complete = true");
+ok(JSON.stringify(await flag(list([], 0))) === "[0,true]", "no request in Tech (*/0): complete = true");
 ok(JSON.stringify(await flag(new Response(JSON.stringify(ROWS)))) === "[2,false]", "no total given: complete = false");
 ok(JSON.stringify(await flag(list(ROWS, "*"))) === "[2,false]", "total unknown (0-1/*): complete = false");
 
