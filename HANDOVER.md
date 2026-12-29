@@ -88,13 +88,14 @@ wrong or missing. The cause and repair are in [GOALS.md](GOALS.md), section C.
 | `ops_note`, `ops_note_by`, `ops_note_at` | Note by Operations, written in Discord |
 | `pending_action`, `pending_by` | What Sales (SOLD, RETURNED or RESOLVED) or TrendeNex (RECEIVED) asked Ops to confirm, and who asked |
 | `claimed_by`, `claimed_at` | Who holds the units in PQC, as text (`Alex 10, Sam 4`), and the time of PQC's last card. Empty with a time: everyone unclaimed. The last names stay after the request leaves Tech. On live the columns stay empty until the bot release |
+| `units_given_at` | Requests of Operations only: when Operations last gave the units, by choosing TECH or **Units given**. Not on live yet |
 | `thread_id` | Discord thread. Link: `https://discord.com/channels/<server id>/<thread_id>`. The server id is the bot's Railway variable `DISCORD_GUILD_ID` |
 
 All times are `timestamptz`.
 
 ### Other tables
 
-- `thread_history`: every status change since the first request. Joined on `submission_id`; columns `old_value`, `new_value`, `changed_by`, `changed_at`. For status changes only, use `change_type in ('INSERT', 'STATUS')`. `CLAIM` lines (none on live until the bot release) are the paper trail of PQC claims: the list before and after, at the time of PQC's card.
+- `thread_history`: every status change since the first request. Joined on `submission_id`; columns `old_value`, `new_value`, `changed_by`, `changed_at`. For status changes only, use `change_type in ('INSERT', 'STATUS')`. `CLAIM` lines (none on live until the bot release) are the paper trail of PQC claims: the list before and after, at the time of PQC's card. The other steps in PQC are lines too, with who and how many units in `new_value`: `GIVEN` (Operations gave the units), `RECEIVED` (`Alex 3 of 5`), `BACK` (units back to Operations) and `READY` (Ready to Return). The last three have PQC's own number in `pqc_step`, so a step that arrives twice is saved once.
 - `products`: 283 SKUs. Two SKUs used in requests (15 lines) are not in it, so don't hide a line because its SKU is unknown.
 - `employees`: the names offered by the form.
 
@@ -205,7 +206,7 @@ Not checked: whether any other file imports the LOGBOOK. Ask Operations before s
 **Don't break the other apps:**
 - Leave `trendenex.tx_requests` as it is, even though Supabase's security check flags it. It does its own membership check.
 - Don't turn off the legacy API keys yet: the reservations page still uses one. The bot and the reservations app's Discord function moved to new secret keys on 2026-12-22. Supabase plans to retire the legacy keys in early 2027.
-- PQC (the quality check system) reads the requests in `TECH` through the Edge Function `pqc-open-requests`, and the trigger `tell_pqc_about_tech` on `threads` tells it when a request becomes `TECH`. On beta only so far. Check PQC before renaming the status `TECH` or changing `submission_id` or `thread_id`.
+- PQC (the quality check system) reads the open requests of Operations (`PENDING` and `TECH`) through the Edge Function `pqc-open-requests`, and the trigger `tell_pqc` on `threads` tells it when one of them changes. Nothing of it is on live. PQC itself writes nothing here: it posts a card in the request's post, and the bot reads it (`src/bot/claims.js`). Check PQC before renaming the status `PENDING` or `TECH`, or changing `submission_id`, `thread_id` or `units_given_at`.
 - Live updates are on: `threads` is in the `supabase_realtime` publication. Never drop and recreate that publication: the reservations app uses it.
 - `threads` has an old read rule for signed-out visitors, `anon_read_tx`, which matches no rows today. It is still there: remove it, after checking the TrendeNex app doesn't need it.
 
