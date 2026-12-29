@@ -205,6 +205,7 @@ Not checked: whether any other file imports the LOGBOOK. Ask Operations before s
 **Don't break the other apps:**
 - Leave `trendenex.tx_requests` as it is, even though Supabase's security check flags it. It does its own membership check.
 - Don't turn off the legacy API keys yet: the reservations page still uses one. The bot and the reservations app's Discord function moved to new secret keys on 2026-12-22. Supabase plans to retire the legacy keys in early 2027.
+- PQC (the quality check system) reads the requests in `TECH` through the Edge Function `pqc-open-requests`, and the trigger `tell_pqc_about_tech` on `threads` tells it when a request becomes `TECH`. On beta only so far. Check PQC before renaming the status `TECH` or changing `submission_id` or `thread_id`.
 - Live updates are on: `threads` is in the `supabase_realtime` publication. Never drop and recreate that publication: the reservations app uses it.
 - `threads` has an old read rule for signed-out visitors, `anon_read_tx`, which matches no rows today. It is still there: remove it, after checking the TrendeNex app doesn't need it.
 
