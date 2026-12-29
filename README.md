@@ -246,7 +246,7 @@ inventory-bot/
 │   ├── appsscript.json           # Its manifest
 │   └── check.js                  # Replay test: node apps-script/check.js apps-script/Code.gs
 ├── supabase/migrations/          # Database changes, each run in the SQL Editor (no db push on live)
-├── test/                         # Checks for the "Claimed By" box: npm test
+├── test/                         # Checks for PQC's claims and the steps in a post: npm test
 ├── src/
 │   ├── index.js                  # Express app + bot startup (reads PORT)
 │   ├── bot/
@@ -256,7 +256,7 @@ inventory-bot/
 │   │   ├── handlers/             # buttons.js, modals.js
 │   │   ├── messages.js           # Card + step menu builders
 │   │   ├── columns.js            # Aligned columns on the request card
-│   │   ├── claims.js             # "Claimed By" box, from PQC's cards in the post
+│   │   ├── claims.js             # PQC's claims and steps, from its cards in the post
 │   │   ├── modals.js             # Modal definitions
 │   │   ├── permissions.js        # Role checks
 │   │   ├── thread-title.js       # Thread titles + forum tags

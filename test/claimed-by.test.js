@@ -17,7 +17,8 @@ const db = {
     if ((row.claimed_by ?? null) !== claimedBy) trail.push(claimedBy); // the database trigger does this
     Object.assign(row, { claimed_by: claimedBy, claimed_at: claimedAt });
   },
-  getTechPosts: async () => [row],
+  saveClaimSteps: async () => {},
+  getClaimPosts: async () => [row],
 };
 const file = require.resolve('../src/services/supabase');
 require.cache[file] = { id: file, filename: file, loaded: true, exports: db };
@@ -67,8 +68,8 @@ beforeEach(() => {
 
 test('only a card from the PQC webhook counts', () => {
   const at = '2026-12-21T01:42:00.000Z';
-  assert.deepEqual(readClaimCard(message('Alex 10, Sam 4', at)), { claimedBy: 'Alex 10, Sam 4', claimedAt: at });
-  assert.deepEqual(readClaimCard(message('Nobody holds a claim now.', at)), { claimedBy: null, claimedAt: at });
+  assert.deepEqual(readClaimCard(message('Alex 10, Sam 4', at)), { claimedBy: 'Alex 10, Sam 4', claimedAt: at, steps: [], unread: 0 });
+  assert.deepEqual(readClaimCard(message('Nobody holds a claim now.', at)), { claimedBy: null, claimedAt: at, steps: [], unread: 0 });
   assert.equal(readClaimCard(message('Fake 10', at, { webhookId: '222' })), null);
   assert.equal(readClaimCard(message('Fake 10', at, { webhookId: null })), null);
   assert.equal(readClaimCard(message('x', at, { embeds: [{ title: 'Something else', description: 'x' }] })), null);

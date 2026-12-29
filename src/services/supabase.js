@@ -110,10 +110,45 @@ async function saveClaim(submissionId, { claimedBy, claimedAt }) {
   if (error) throw error;
 }
 
-async function getTechPosts() {
-  const { data, error } = await supabase.from('threads').select('submission_id, thread_id').eq('status', 'TECH');
+// The steps on PQC's card. Each has its own number there: one that is already saved is left out.
+async function saveClaimSteps(submissionId, steps) {
+  if (steps.length === 0) return;
+  const { error } = await supabase.from('thread_history').upsert(
+    steps.map(({ number, type, value, at }) => ({
+      submission_id: submissionId, change_type: type, new_value: value, changed_by: 'PQC', changed_at: at, pqc_step: number,
+    })),
+    { onConflict: 'pqc_step', ignoreDuplicates: true },
+  );
+  if (error) throw error;
+}
+
+// The open requests that Technicians can claim in PQC.
+async function getClaimPosts() {
+  const { data, error } = await supabase.from('threads').select('submission_id, thread_id')
+    .in('status', ['PENDING', 'TECH']).ilike('department', 'operations');
   if (error) throw error;
   return data;
+}
+
+// Nobody holds a claim any more. Changes nothing, and returns false, if the row changed since `record` was read.
+async function undoTech({ submission_id, claimed_at, units_given_at }) {
+  let update = supabase.from('threads').update({ status: 'PENDING', updated_by: 'PQC' })
+    .match({ submission_id, claimed_at, status: 'TECH' }).is('claimed_by', null);
+  update = units_given_at ? update.eq('units_given_at', units_given_at) : update.is('units_given_at', null);
+  const { data, error } = await update.select('id');
+  if (error) throw error;
+  return data.length > 0;
+}
+
+// Units handed over on a request that is already in Tech. Returns false if it left Tech.
+async function setUnitsGiven(submissionId, opsBy) {
+  const { data, error } = await supabase
+    .from('threads')
+    .update({ units_given_at: new Date().toISOString(), updated_by: opsBy })
+    .match({ submission_id: submissionId, status: 'TECH' })
+    .select('id');
+  if (error) throw error;
+  return data.length > 0;
 }
 
 async function setOpsNote(submissionId, note, opsBy) {
@@ -284,7 +319,10 @@ module.exports = {
   getPendingAction,
   confirmPendingAction,
   saveClaim,
-  getTechPosts,
+  saveClaimSteps,
+  getClaimPosts,
+  undoTech,
+  setUnitsGiven,
   setOpsNote,
   getAllProducts,
   getAllEmployees,

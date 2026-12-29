@@ -186,6 +186,8 @@ function stepMenu(submissionId, placeholder, options) {
 const FINAL = "Final, can't be undone";
 
 const isSales = (department) => String(department || '').trim().toLowerCase() === 'sales';
+// Only requests of Operations can be claimed in PQC (see claims.js).
+const isOperations = (department) => String(department || '').trim().toLowerCase() === 'operations';
 // TrendeNex is a store outside the office: Ops hands the items to a rider, the store confirms receipt.
 const isTrendeNex = (department) => String(department || '').trim().toLowerCase() === 'trendenex';
 
@@ -224,8 +226,10 @@ function stage2TxRow(submissionId) {
  * Same SOLD/RETURNED/REPAIRED actions but Ops-driven — no proof modal, no confirmation step.
  * Choosing = immediate finalisation. Uses 's2ops_' prefix to distinguish from Sales flow.
  */
-function stage2OpsRow(submissionId, stage1Status) {
+function stage2OpsRow(submissionId, stage1Status, department) {
   return stepMenu(submissionId, 'Ops: what happened to the items?', [
+    ...(stage1Status === 'TECH' && isOperations(department)
+      ? [['s2ops_given', 'Units given', '📦', 'Units that came back went to the next Technician']] : []),
     ...(stage1Status === 'TECH' ? [] : [['s2ops_sold', 'SOLD', '💰', FINAL]]), // items back from Tech can't be sold
     ['s2ops_returned',  'RETURNED',      '↩️', FINAL],
     ['s2ops_repaired',  'REPAIRED',      '🛠️', FINAL],
@@ -274,6 +278,7 @@ module.exports = {
   opsNoteRow,
   splitTableCard,
   isSales,
+  isOperations,
   isTrendeNex,
   stage2TxRow,
   updateCard,

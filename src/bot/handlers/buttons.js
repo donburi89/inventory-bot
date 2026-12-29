@@ -26,6 +26,7 @@ const {
   setPendingResolution,
   confirmPendingResolution,
   setOpsNote,
+  setUnitsGiven,
 } = require('../../services/supabase');
 const { client } = require('../discord-client');
 const { isSundayMode } = require('../sunday-mode');
@@ -52,7 +53,7 @@ const {
 
 function pickStage2Row(department, submissionId, stage1Status) {
   if (isTrendeNex(department)) return stage2TxRow(submissionId);
-  return isSales(department) ? stage2SalesRow(submissionId) : stage2OpsRow(submissionId, stage1Status);
+  return isSales(department) ? stage2SalesRow(submissionId) : stage2OpsRow(submissionId, stage1Status, department);
 }
 
 async function handleOpsNote(interaction, id) {
@@ -170,6 +171,35 @@ async function handleStage2Ops(interaction, action, submissionId) {
 
   if (!card) return interaction.editReply({ content: STEP_CARD_MOVED });
   await cleanThreadButtons(starterMsg.channel, card);
+  return interaction.deleteReply();
+}
+
+/**
+ * TECH already says that the units were given. When some came back and another Technician claims them, the request is
+ * still in TECH, so Ops says it here. The step's menu stays: the request is not finished.
+ */
+async function handleUnitsGiven(interaction, submissionId) {
+  if (!hasOpsRole(interaction)) {
+    return interaction.reply({ content: '🚫 Only Ops/Management can use these buttons.', flags: MessageFlags.Ephemeral });
+  }
+
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  const guildMember = await interaction.guild.members.fetch(interaction.member.user.id);
+  const userName = guildMember.displayName;
+
+  const record = await getThread(submissionId);
+  if (!record?.claimed_by) {
+    return interaction.editReply({ content: '🚫 No Technician holds a claim in PQC. Choose this after the next claim, when you hand over the units.' });
+  }
+  if (!await setUnitsGiven(submissionId, userName)) {
+    return interaction.editReply({ content: '🚫 This request is no longer in TECH.' });
+  }
+
+  await announceInThread(interaction.message, updateCard({
+    color: COLORS.purple, title: '📦 Units given', text: `Claimed in PQC: ${escapeMarkdown(record.claimed_by)}`, by: userName,
+  }));
+
   return interaction.deleteReply();
 }
 
@@ -422,6 +452,10 @@ async function handleButton(interaction) {
 
   if (stage === 's2ops' && ['sold', 'returned', 'repaired'].includes(action)) {
     return handleStage2Ops(interaction, action, submissionId);
+  }
+
+  if (stage === 's2ops' && action === 'given') {
+    return handleUnitsGiven(interaction, submissionId);
   }
 
   if (['s2', 's2ops'].includes(stage) && action === 'split') {
