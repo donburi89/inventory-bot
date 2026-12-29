@@ -1,6 +1,6 @@
 const express = require('express');
 const { processSubmission } = require('../bot/client');
-const { getNextRequestId }  = require('../services/supabase');
+const { getNextRequestId, getAllProducts } = require('../services/supabase');
 
 const router = express.Router();
 const TEXT_MAX = 100;
@@ -36,6 +36,11 @@ router.post('/submit', async (req, res) => {
         });
       }
     }
+
+    // Only what's in the product list. A laptop waiting for the Admin isn't in it yet.
+    const known = new Set((await getAllProducts()).map(p => p.sku.trim()));
+    const unknown = validItems.find(i => !known.has(String(i.sku).trim()));
+    if (unknown) return res.status(400).json({ error: `SKU ${unknown.sku} is not in the product list. Reload the page and pick it again.` });
 
     // Sequential REQ-001 style ID from Supabase counter
     const submissionId = await getNextRequestId();
